@@ -339,6 +339,11 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .prio-P4 { background: transparent; color: var(--text-2); border: 1px dashed var(--border); }
 .bg-P0 { background: var(--bad); } .bg-P1 { background: #f18a59; } .bg-P2 { background: var(--warn); } .bg-P3 { background: #84b9f3; } .bg-P4 { background: var(--none); }
 .tem-list .hbar { grid-template-columns: minmax(170px, 46%) 1fr 40px; }
+.prio-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.prio-cell small { font-size: 11px; color: var(--text); white-space: nowrap; }
+.head-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0; }
+.head-status > .lbl { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .5px; }
+.head-status .prio-cell { flex-direction: row; align-items: center; gap: 6px; }
 .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
@@ -564,10 +569,10 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
       </select>
       <select id="fTemuan"><option value="">Semua temuan</option></select>
       <select id="fStatus">
-        <option value="">Semua status</option>
-        <option value="over">Overload</option>
-        <option value="normal">Normal</option>
-        <option value="under">Underload</option>
+        <option value="">Semua status beban</option>
+        <option value="over">Beban overload</option>
+        <option value="normal">Beban normal</option>
+        <option value="under">Beban underload</option>
         <option value="unbal">Unbalance tinggi</option>
         <option value="nodata">Belum ada data</option>
       </select>
@@ -585,8 +590,8 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
           <th data-k="kapasitasKva" class="r">kVA</th>
           <th data-k="bebanMaksPersen" class="r">Beban %</th>
           <th data-k="unbalanceMaks" class="r">Unbalance %</th>
-          <th data-k="status">Status</th>
-          <th data-k="prioritas">Prioritas</th>
+          <th data-k="status">Status beban</th>
+          <th data-k="prioritas">Prioritas HAR · alasan</th>
           <th data-k="tsTerakhir">Inspeksi terakhir</th>
         </tr></thead>
         <tbody></tbody>
@@ -1076,7 +1081,7 @@ function renderTable() {
       <td class="r num">${x.cek && x.cek.length ? `<span class="cekmark" title="${esc(x.cek.join('\n'))}">⚠</span> ` : ''}${fmt(x.bebanMaksPersen, 1)}</td>
       <td class="r num" ${x.unbalanceMaks > L.unbalanceTinggi ? 'style="color:var(--bad-text);font-weight:700"' : ''}>${fmt(x.unbalanceMaks, 1)}</td>
       <td>${badge(statusKey(x))}</td>
-      <td>${prioBadge(x.prioritas)}</td>
+      <td>${prioSel(x)}</td>
       <td class="muted">${fmtDate(x.tsTerakhir)}</td>
     </tr>`).join('') || '<tr><td colspan="9" class="empty">Tidak ada gardu yang cocok.</td></tr>';
   $('#listInfo').textContent = rows.length + ' dari ' + S.items.length + ' gardu';
@@ -1145,7 +1150,7 @@ async function showDetail(kode) {
   let d = S.detailCache[key];
   if (!d) {
     const it = S.byCode[key];
-    body.innerHTML = (it ? `<div class="detail-head"><div><h2>${esc(it.kode)} ${badge(statusKey(it))} ${prioBadge(it.prioritas)}</h2><div class="muted">${esc(it.namaGardu)} · ${esc(it.penyulang)}</div></div></div>` : '') +
+    body.innerHTML = (it ? `<div class="detail-head"><div><h2>${esc(it.kode)}</h2><div class="head-status"><span class="lbl">Status beban</span>${badge(statusKey(it))}<span class="lbl">Prioritas HAR</span>${prioSel(it)}</div><div class="muted">${esc(it.namaGardu)} · ${esc(it.penyulang)}</div></div></div>` : '') +
       '<div class="loading"><div class="spinner"></div>Memuat detail gardu ' + esc(kode) + '…</div>';
     try { d = await fetchDetail(kode); }
     catch (err) {
@@ -1162,7 +1167,7 @@ async function showDetail(kode) {
   body.innerHTML = `
     <div class="detail-head">
       <div>
-        <h2>${esc(d.kode)} ${badge(statusKey(d))} ${prioBadge(d.prioritas)}</h2>
+        <h2>${esc(d.kode)}</h2><div class="head-status"><span class="lbl">Status beban</span>${badge(statusKey(d))}<span class="lbl">Prioritas HAR</span>${prioSel(d)}</div>
         <div class="muted">${esc(d.namaGardu)} · ${esc(d.penyulang)}</div>
       </div>
       <div class="actions">
@@ -1462,6 +1467,18 @@ function pick(kode) { sug.classList.remove('show'); q.value = ''; q.blur(); open
 const PRIO = {
   P0: 'P0 Darurat', P1: 'P1 Kritis', P2: 'P2 Tinggi', P3: 'P3 Sedang', P4: 'P4 Info'
 };
+/* Alasan utama prioritas HAR: temuan dengan prioritas paling berat */
+function alasanPrio(x) {
+  if (!x.prioritas || !(x.temuan || []).length) return '';
+  const TP = S.temuanPrio || {};
+  const utama = x.temuan.filter(t => (TP[t] || x.prioritas) === x.prioritas);
+  const t = utama[0] || x.temuan[0];
+  const teks = /^Unbalance|^Tidak seimbang/.test(t) && x.unbalanceMaks != null ? 'Unbalance ' + fmt(x.unbalanceMaks, 1) + '%'
+    : /^Overload|^Beban waspada/.test(t) && x.bebanMaksPersen != null ? 'Beban ' + fmt(x.bebanMaksPersen, 1) + '%' : t;
+  const lain = x.temuan.length - 1;
+  return esc(teks) + (lain > 0 ? ` <span class="muted">+${lain} temuan</span>` : '');
+}
+function prioSel(x) { return x.prioritas ? `<div class="prio-cell">${prioBadge(x.prioritas)}<small>${alasanPrio(x)}</small></div>` : '<span class="muted">–</span>'; }
 function prioBadge(p) { return p ? `<span class="prio prio-${p}" title="Prioritas HAR">${esc(PRIO[p] || p)}</span>` : ''; }
 
 function printView(which) {
@@ -1555,10 +1572,10 @@ function renderJadwal() {
     ${keys.map(k => { const r = rows(k); if (!r.length) return ''; return `
       <div class="card section-gap">
         <h3>${esc(k)} <span class="muted" style="font-weight:400">· ${r.length} gardu</span></h3>
-        <div class="table-wrap"><table class="data"><thead><tr><th>Kode</th><th>Status inspeksi</th><th>Terakhir diukur</th><th class="r">Hari</th><th>Prioritas</th><th>Beban</th><th class="no-print"></th></tr></thead><tbody>
+        <div class="table-wrap"><table class="data"><thead><tr><th>Kode</th><th>Status inspeksi</th><th>Terakhir diukur</th><th class="r">Hari</th><th>Prioritas HAR · alasan</th><th>Status beban</th><th class="no-print"></th></tr></thead><tbody>
         ${r.map(x => `<tr data-kode="${esc(x.kode)}"><td><b>${esc(x.kode)}</b></td><td><span class="${CAT[x._c][2]}">● ${CAT[x._c][0]}</span></td>
           <td>${fmtDate(x.tsTerakhir)}</td><td class="r num">${x.tsTerakhir ? Math.round((now - x.tsTerakhir) / 864e5) : '–'}</td>
-          <td>${prioBadge(x.prioritas)}</td><td>${badge(statusKey(x))}</td>
+          <td>${prioSel(x)}</td><td>${badge(statusKey(x))}</td>
           <td class="no-print"><a class="btn" href="#/input/${encodeURIComponent(x.kode)}" onclick="event.stopPropagation()">Ukur</a></td></tr>`).join('')}
         </tbody></table></div>
       </div>`; }).join('')}`;
