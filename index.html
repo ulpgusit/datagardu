@@ -337,6 +337,8 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .prio-P3 { background: var(--grid); color: var(--text); border: 1px solid var(--border); }
 .prio-P4 { background: transparent; color: var(--text-2); border: 1px dashed var(--border); }
 .bg-P0 { background: var(--bad); } .bg-P1 { background: #f18a59; } .bg-P2 { background: var(--warn); } .bg-P3 { background: #84b9f3; } .bg-P4 { background: var(--none); }
+.tem-list .hbar { grid-template-columns: minmax(170px, 46%) 1fr 40px; }
+.pdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
 .btn-accent { background: var(--accent); border-color: var(--accent); color: #0b2f55; }
@@ -439,6 +441,48 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
   .qr-grid { gap: 6px; }
   main { padding: 0; max-width: none; }
   .sticky-save { display: none !important; }
+}
+
+/* ---------- Cetak detail gardu (A4): foto 1/4 halaman, identitas di sebelahnya ---------- */
+@page { size: A4; margin: 10mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html { font-size: 11px; }
+  #view-gardu { font-size: 11px; }
+  #view-gardu .detail-head { margin-bottom: 6px; }
+  #view-gardu .detail-head h2 { font-size: 18px; }
+  #view-gardu .grid { gap: 8px !important; }
+  #view-gardu .section-gap { margin-top: 8px !important; }
+  #view-gardu .card { padding: 8px 10px !important; border-radius: 8px; }
+  #view-gardu .card h3 { font-size: 13px; margin-bottom: 2px; }
+  #view-gardu .card .sub { margin-bottom: 6px; font-size: 10px; }
+  #view-gardu .grid.ident { grid-template-columns: 46% 1fr !important; align-items: start; }
+  #view-gardu .photo { aspect-ratio: auto !important; height: 100mm; border-radius: 8px; background: #fff; }
+  #view-gardu .photo img { object-fit: contain; }
+  #view-gardu .facts { grid-template-columns: 1fr 1fr !important; gap: 0 10px; }
+  #view-gardu .fact { padding: 4px 0; }
+  #view-gardu .fact .k { font-size: 9.5px; }
+  #view-gardu .fact .v { font-size: 11px; }
+  #view-gardu .grid.two { grid-template-columns: 1fr 1fr !important; }
+  #view-gardu .insp-metrics .metric, #view-gardu .metric { padding: 4px 8px; }
+  #view-gardu .metric .v { font-size: 15px; }
+  #view-gardu table.data td, #view-gardu table.data th { padding: 3px 4px; font-size: 10px; }
+  #view-gardu .chip { font-size: 10px; padding: 1px 6px; }
+  #view-gardu .bal-move { font-size: 10px; margin-top: 2px; }
+  #view-gardu .bal { padding: 4px 0; }
+  #view-gardu .bal-bars { font-size: 10px; gap: 2px 6px; }
+  #view-gardu .bal-bars .tr { height: 7px; }
+  #view-gardu .bal p, #view-gardu .bal .muted { font-size: 10px; margin: 2px 0; }
+  #histBox svg { max-height: 42mm; }
+  #view-gardu #galeri .sub { display: none; }
+  #view-gardu #galeri .gal figcaption { font-size: 8px; padding: 1px 3px; }
+  #view-gardu #galeri .gal-insp { margin-top: 4px; }
+  #view-gardu #galeri { break-inside: auto; }
+  #view-gardu details:not([open]) { display: none; }
+  #view-gardu #galeri .gal { grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  #view-gardu #galeri .gal img { aspect-ratio: 1; }
+  #view-gardu #galeri .gal-insp + .gal-insp, #view-gardu #galeri details { display: none; }
+  #view-gardu .cekbox { font-size: 10px; padding: 4px 8px; }
 }
 
 </style>
@@ -777,7 +821,10 @@ document.addEventListener('mouseover', e => {
 function applyList(data) {
   S.limits = Object.assign(S.limits, data.config || {});
   S.config = data.config || {};
+  const adaPertanyaan = (S.pertanyaan || []).length;
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
+  S.temuanPrio = data.temuanPrio || null; S.temuanBeban = data.temuanBeban || null;
+  if (!adaPertanyaan && S.pertanyaan.length && location.hash.startsWith('#/gardu/')) setTimeout(route, 0);   // link/QR langsung ke gardu
   S.items = (data.items || []).map(it => {
     const ts = [it.ringkas && it.ringkas.lwbp, it.ringkas && it.ringkas.wbp].filter(Boolean).map(x => x.ts || 0);
     it.tsTerakhir = it.tsTerakhir || (ts.length ? Math.max(...ts) : null);
@@ -808,8 +855,18 @@ function renderDashboard() {
   it.forEach(x => { if (x.prioritas) prioCnt[x.prioritas]++; });
   const temCnt = {};
   it.forEach(x => (x.temuan || []).forEach(t => temCnt[t] = (temCnt[t] || 0) + 1));
-  const temList = Object.entries(temCnt).sort((a, b) => b[1] - a[1]).slice(0, 12);
-  const maxTem = Math.max(1, ...temList.map(t => t[1]));
+  // Hanya temuan fisik (beban/unbalance sudah ada di kartu lain). Diurutkan prioritas, lalu jumlah gardu.
+  const TB = S.temuanBeban || ['Overload level 3', 'Overload level 2', 'Overload level 1', 'Beban waspada (>90%)', 'Unbalance berat', 'Unbalance', 'Tidak seimbang', 'Unbalance waspada', 'Data ukur perlu dicek'];
+  const TP = S.temuanPrio || {};
+  const grp = {};
+  Object.entries(temCnt).filter(([t]) => !TB.includes(t)).forEach(([t, n]) => {
+    const g = grupTemuan(t), G = grp[g] = grp[g] || { n: 0, p: 'P9', lv: [] };
+    G.n += n; G.lv.push({ t, n, p: TP[t] || 'P4', label: levelTemuan(t) });
+    if ((TP[t] || 'P4') < G.p) G.p = TP[t] || 'P4';
+  });
+  Object.values(grp).forEach(G => G.lv.sort((a, b) => a.p.localeCompare(b.p)));
+  const temList = Object.entries(grp).sort((a, b) => a[1].p.localeCompare(b[1].p) || b[1].n - a[1].n);
+  const maxTem = Math.max(1, ...temList.map(t => t[1].n));
   const maxPrio = Math.max(1, ...Object.values(prioCnt));
   const stale = it.filter(x => x.tsTerakhir && now - x.tsTerakhir > SIX);
   const withLoad = it.filter(x => x.bebanMaksPersen != null);
@@ -902,14 +959,17 @@ function renderDashboard() {
       </div>
       <div class="card">
         <h3>Temuan kondisi gardu</h3>
-        <p class="sub">Jumlah gardu per temuan. Klik untuk melihat gardunya.</p>
-        <div style="max-height:300px;overflow:auto;padding-right:4px">
-        ${temList.map(([t, n]) => `
-          <div class="hbar clickable" data-temuan="${esc(t)}" data-tip="<b>${esc(t)}</b>${n} gardu">
-            <div class="name" title="${esc(t)}">${esc(t)}</div>
-            <div class="track"><div class="seg" style="width:${n / maxTem * 100}%;background:var(--series-1)"></div></div>
-            <div class="val num">${n}</div>
-          </div>`).join('') || '<div class="muted">Belum ada data kondisi.</div>'}
+        <p class="sub">Temuan fisik dari jawaban inspeksi, urut prioritas. Warna bar = tingkat (merah/oranye paling berat). Klik untuk melihat gardunya.</p>
+        <div class="tem-list" style="max-height:300px;overflow:auto;padding-right:4px">
+        ${temList.map(([t, G]) => {
+          const multi = G.lv.length > 1 || G.lv[0].label;
+          const rinci = G.lv.map(l => `${l.label || l.t}: ${l.n}`).join(' · ');
+          return `
+          <div class="hbar clickable" data-temuan="${esc(t)}" data-tip="<b>${esc(t)}</b>${G.n} gardu${multi ? '<br>' + esc(rinci) : ''}">
+            <div class="name" title="${esc(t)}"><span class="pdot bg-${G.p}"></span>${esc(t)}${multi ? `<small class="muted" style="display:block;font-size:11px;margin-left:14px;white-space:normal">${esc(rinci)}</small>` : ''}</div>
+            <div class="track" style="display:flex;gap:2px;background:none">${G.lv.map(l => `<div class="seg bg-${l.p}" style="position:static;width:${l.n / maxTem * 100}%;min-width:3px"></div>`).join('')}</div>
+            <div class="val num">${G.n}</div>
+          </div>`; }).join('') || '<div class="muted">Belum ada data kondisi.</div>'}
         </div>
       </div>
     </div>
@@ -952,10 +1012,21 @@ $('#dashBody').addEventListener('click', e => {
 /* =====================================================
    DAFTAR / TABEL
    ===================================================== */
+/* Temuan yang punya tingkat digabung jadi satu kelompok */
+const TEMUAN_GRUP = [
+  ['Mimir (kebocoran minyak)', /^Mimir/, { 'Mimir menetes': 'menetes', 'Mimir merembes': 'merembes', 'Mimir ada (belum dirinci)': 'ada', 'Mimir': 'ada' }],
+  ['Dengung trafo', /^Dengung/, { 'Dengung bising': 'bising', 'Dengung': 'sedang' }],
+  ['Kabel PHBTR terbakar', /^Kabel PHBTR/, { 'Kabel PHBTR meleleh': 'meleleh', 'Kabel PHBTR terbakar': 'terbakar ringan' }],
+  ['Overload', /^Overload level|^Beban waspada/, { 'Overload level 3': 'level 3', 'Overload level 2': 'level 2', 'Overload level 1': 'level 1', 'Beban waspada (>90%)': 'waspada >90%' }],
+  ['Unbalance', /^Unbalance|^Tidak seimbang/, { 'Unbalance berat': 'berat', 'Unbalance': 'unbalance', 'Tidak seimbang': 'tidak seimbang', 'Unbalance waspada': 'waspada' }]
+];
+function grupTemuan(t) { const g = TEMUAN_GRUP.find(g => g[1].test(t)); return g ? g[0] : t; }
+function levelTemuan(t) { const g = TEMUAN_GRUP.find(g => g[1].test(t)); return g ? (g[2][t] || t) : ''; }
+
 function fillPenyulang() {
   const list = [...new Set(S.items.map(x => x.penyulang).filter(Boolean))].sort();
   const tm = {};
-  S.items.forEach(x => (x.temuan || []).forEach(t => tm[t] = (tm[t] || 0) + 1));
+  S.items.forEach(x => [...new Set((x.temuan || []).map(grupTemuan))].forEach(t => tm[t] = (tm[t] || 0) + 1));
   const fT = $('#fTemuan'), vT = fT.value;
   fT.innerHTML = '<option value="">Semua temuan</option>' + Object.keys(tm).sort((a, b) => tm[b] - tm[a]).map(t => `<option value="${esc(t)}">${esc(t)} (${tm[t]})</option>`).join('');
   fT.value = vT;
@@ -973,7 +1044,7 @@ function filtered() {
     if (p && x.penyulang !== p) return false;
     const pr = $('#fPrio').value, tm = $('#fTemuan').value;
     if (pr && x.prioritas !== pr) return false;
-    if (tm && !(x.temuan || []).includes(tm)) return false;
+    if (tm && !(x.temuan || []).some(t => t === tm || grupTemuan(t) === tm)) return false;
     if (st === 'unbal') { if (!(x.unbalanceMaks > S.limits.unbalanceTinggi)) return false; }
     else if (st && statusKey(x) !== st) return false;
     if (q) {
@@ -1923,6 +1994,10 @@ window.addEventListener('hashchange', route);
 $('#btnSimpan').addEventListener('click', simpanForm);
 
 /* ---------- Tema ---------- */
+/* Cetak selalu tema terang */
+let themeSebelumCetak = null;
+window.addEventListener('beforeprint', () => { themeSebelumCetak = document.documentElement.dataset.theme; document.documentElement.dataset.theme = 'light'; });
+window.addEventListener('afterprint', () => { if (themeSebelumCetak) document.documentElement.dataset.theme = themeSebelumCetak; themeSebelumCetak = null; });
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('theme', t); if (S.items.length) renderDashboard(); if (location.hash.startsWith('#/gardu/')) route(); }
 $('#btnTheme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 $('#btnRefresh').addEventListener('click', () => { S.detailCache = {}; loadList(true); if (location.hash.startsWith('#/gardu/')) route(); });
