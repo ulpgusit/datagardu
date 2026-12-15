@@ -296,10 +296,11 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .gal-insp { margin-top: 12px; }
 .gal-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; margin-bottom: 6px; }
 .gal-head .tag { color: #fff; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 800; }
-.gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.gal { display: grid; grid-template-columns: repeat(auto-fill, 256px); gap: 8px; }
+@media (max-width: 640px) { .gal { grid-template-columns: 1fr 1fr; } }
 .gal figure { margin: 0; cursor: zoom-in; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface-2, rgba(127,127,127,.08)); }
 .gal img { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; }
-.gal figcaption { font-size: 11px; padding: 4px 6px; color: var(--text-2); }
+.gal figcaption { font-size: 12px; padding: 5px 8px; color: var(--text-2); }
 .gal figure.err img { visibility: hidden; }
 .gal figure.err figcaption::after { content: ' (tidak dapat dimuat)'; }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 5000; display: none; place-items: center; cursor: zoom-out; }
@@ -1175,8 +1176,9 @@ async function showDetail(kode) {
 
     <div class="grid ident">
       <div class="photo" id="photo">${d.foto ? `<img src="${esc(d.foto)}" alt="Foto gardu ${esc(d.kode)}" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='Foto tidak tersedia'">` : 'Belum ada foto'}</div>
-      <div class="card">
-        <h3>Identitas gardu</h3>
+      <div class="card" id="identCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Identitas gardu</h3>
+          <button class="btn no-print" id="btnUbahIdent" style="height:32px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Ubah data</button></div>
         <div class="facts">
           ${fact('Nama gardu', esc(d.namaGardu))}
           ${fact('Alamat', esc(d.alamat))}
@@ -1184,7 +1186,9 @@ async function showDetail(kode) {
           ${fact('Kapasitas', esc(d.capacity) + ' kVA')}
           ${fact('Penyulang', esc(d.penyulang))}
           ${fact('Pangkal / Section / Lateral', esc(d.pangkal))}
-          ${fact('Koordinat', hasCoord ? `<a href="${mapsUrl}" target="_blank" rel="noopener">${esc(d.latitude)}, ${esc(d.longitude)}</a>` : '–')}
+          ${fact('Koordinat', (hasCoord ? `<a href="${mapsUrl}" target="_blank" rel="noopener">${esc(d.latitude)}, ${esc(d.longitude)}</a>` : '–') +
+            (d.koordinatStatus === 'dikoreksi' || d.koordinatStatus === 'ditukar' ? `<div class="muted no-print" style="font-size:11px;font-weight:400">Dibaca otomatis dari ${esc(d.koordinatAsli)} (tanpa titik desimal). <a href="#" data-fixkoor="1">Simpan permanen</a></div>` : '') +
+            (d.koordinatStatus === 'salah' ? `<div style="font-size:11px;color:var(--bad-text)">Koordinat tidak bisa dibaca, mohon diperbaiki.</div>` : ''))}
           ${fact('Kode lain', esc((d.kodeAlias || []).join(', ')) || '–')}
           ${fact('Jumlah pengukuran', fmt(d.jumlahInspeksi))}
         </div>
@@ -1229,6 +1233,9 @@ async function showDetail(kode) {
     catch (e) { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); }
   });
   bindHistoryHover();
+  $('#btnUbahIdent').addEventListener('click', () => formIdentitas(d));
+  const fk = body.querySelector('[data-fixkoor]');
+  if (fk) fk.addEventListener('click', e => { e.preventDefault(); formIdentitas(d, true); });
 }
 
 function inspCard(x, tag, title, colorVar) {
@@ -1318,6 +1325,63 @@ function bindHistoryHover() {
   svg.addEventListener('mouseleave', () => { hx.setAttribute('opacity', 0); hideTip(); });
 }
 
+/* ---------- Ubah identitas gardu (PIN edit) ---------- */
+function formIdentitas(d, fokusKoordinat) {
+  const card = $('#identCard');
+  const F = [['alamat', 'Alamat', d.alamat], ['penyulang', 'Penyulang', d.penyulang], ['merk', 'Merk trafo', d.merk], ['kapasitas', 'Kapasitas (kVA)', d.kapasitasKva],
+    ['tap', 'Tap trafo', (d.aset && d.aset.tap) || ''], ['pangkal', 'Pangkal / section / lateral', d.pangkal], ['kepemilikan', 'Kepemilikan (kosong bila PLN)', (d.aset && d.aset.kepemilikan) || ''],
+    ['latitude', 'Latitude', d.latitude], ['longitude', 'Longitude', d.longitude]];
+  const awal = {};
+  F.forEach(([k, , v]) => awal[k] = v == null || v === '-' ? '' : String(v));
+  const tampil = Object.assign({}, awal);
+  if ((d.koordinatStatus === 'dikoreksi' || d.koordinatStatus === 'ditukar') && d.koordinatAsli) {
+    const [a, b] = d.koordinatAsli.split(',').map(x => x.trim()); awal.latitude = a; awal.longitude = b;   // di sumber masih format lama
+  }
+  card.innerHTML = `<h3>Ubah identitas ${esc(d.kode)}</h3>
+    <p class="sub">Perubahan langsung ditulis ke data sumber (Rekap Responses) dan dicatat di sheet LOG EDIT APLIKASI.</p>
+    <div class="row2">${F.map(([k, l]) => `<div class="field"><label>${l}</label><input data-ed="${k}" value="${esc(tampil[k])}" ${['kapasitas', 'latitude', 'longitude'].includes(k) ? 'inputmode="decimal"' : ''} ${k === 'penyulang' ? 'list="dlPenyEd"' : ''}></div>`).join('')}</div>
+    <datalist id="dlPenyEd">${[...new Set(S.items.map(x => x.penyulang).filter(x => x && x !== '-'))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <button type="button" class="btn" id="edGps" style="margin:4px 0 10px">Pakai lokasi HP saat ini</button>
+    <div class="row2">
+      <div class="field"><label>Nama Anda *</label><input id="edOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
+      <div class="field"><label>PIN edit *</label><input id="edPin" type="password" inputmode="numeric" autocomplete="off" value="${esc(sessionStorage.getItem('pinEdit') || '')}"></div>
+    </div>
+    <div class="errors" id="edErr"></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="edSimpan">Simpan ke data sumber</button><button class="btn" id="edBatal">Batal</button></div>`;
+  if (fokusKoordinat) { const la = card.querySelector('[data-ed="latitude"]'); la.focus(); la.scrollIntoView({ block: 'center' }); }
+  $('#edBatal').onclick = () => route();
+  $('#edGps').onclick = () => {
+    if (!navigator.geolocation) return toast('Lokasi HP tidak tersedia');
+    $('#edGps').textContent = 'Mencari lokasi…';
+    navigator.geolocation.getCurrentPosition(p => {
+      card.querySelector('[data-ed="latitude"]').value = p.coords.latitude.toFixed(7);
+      card.querySelector('[data-ed="longitude"]').value = p.coords.longitude.toFixed(7);
+      $('#edGps').textContent = 'Lokasi HP dipakai (±' + Math.round(p.coords.accuracy) + ' m)';
+    }, () => { $('#edGps').textContent = 'Gagal ambil lokasi, coba lagi'; }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $('#edSimpan').onclick = async () => {
+    const nilai = {};
+    card.querySelectorAll('[data-ed]').forEach(i => { if (i.value.trim() !== awal[i.dataset.ed]) nilai[i.dataset.ed] = i.value.trim(); });
+    if (nilai.latitude !== undefined || nilai.longitude !== undefined) { nilai.latitude = card.querySelector('[data-ed="latitude"]').value.trim(); nilai.longitude = card.querySelector('[data-ed="longitude"]').value.trim(); }
+    const err = $('#edErr'), oleh = $('#edOleh').value.trim(), pin = $('#edPin').value.trim();
+    const msg = !Object.keys(nilai).length ? 'Belum ada yang diubah.' : !oleh ? 'Isi nama Anda.' : !pin ? 'Isi PIN edit.' : '';
+    if (msg) { err.textContent = msg; err.classList.add('show'); return; }
+    const b = $('#edSimpan'); b.disabled = true; b.textContent = 'Menyimpan…';
+    try {
+      const r = await apiPost('ubahIdentitas', { pinEdit: pin, data: { kode: d.kode, oleh, nilai } });
+      sessionStorage.setItem('pinEdit', pin); localStorage.setItem('petugas', oleh);
+      toast(r.message || 'Tersimpan');
+      delete S.detailCache[norm(d.kode)];
+      await loadList(true);
+      route();
+    } catch (e) {
+      if (/PIN/.test(e.message)) sessionStorage.removeItem('pinEdit');
+      err.textContent = 'Gagal: ' + e.message; err.classList.add('show');
+      b.disabled = false; b.textContent = 'Simpan ke data sumber';
+    }
+  };
+}
+
 const FOTO_LABEL = { vrn: 'Tegangan R-N', vsn: 'Tegangan S-N', vtn: 'Tegangan T-N', fotoVrn: 'Tegangan R-N', fotoVsn: 'Tegangan S-N', fotoVtn: 'Tegangan T-N',
   fotoFull: 'Gardu penuh', fotoPhbtr: 'Dalam PHBTR', fotoKelainan: 'Kelainan', fotoPerbaikan: 'Perbaikan' };
 function fotoLabel(k) { const m = k.match(/^j(\d)([rstn])$/); return m ? `Jurusan ${m[1]} · ${m[2].toUpperCase()}` : (FOTO_LABEL[k] || k); }
@@ -1330,7 +1394,7 @@ function fotoGaleri(rows) {
     const keys = Object.keys(r.foto).sort((a, b) => fotoUrut(a) - fotoUrut(b));
     return `<div class="gal-insp"><div class="gal-head"><b>${esc(r.tanggal)}</b> <span class="tag" style="background:var(${r.jenis === 'WBP' ? '--series-2' : '--series-1'})">${r.jenis}</span>
       <span class="muted">${r.num && r.num.bebanPersen != null ? fmt(r.num.bebanPersen, 1) + '% · ' : ''}${esc(r.petugas || '')}</span></div>
-      <div class="gal">${keys.map(k => `<figure data-full="${esc(thumb(r.foto[k], 1600))}"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(thumb(r.foto[k], 400))}" alt="${esc(fotoLabel(k))}" onerror="this.closest('figure').classList.add('err')"><figcaption>${esc(fotoLabel(k))}</figcaption></figure>`).join('')}</div></div>`;
+      <div class="gal">${keys.map(k => `<figure data-full="${esc(thumb(r.foto[k], 1600))}"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(thumb(r.foto[k], 800))}" alt="${esc(fotoLabel(k))}" onerror="this.closest('figure').classList.add('err')"><figcaption>${esc(fotoLabel(k))}</figcaption></figure>`).join('')}</div></div>`;
   };
   return `<div class="card section-gap" id="galeri"><h3>Foto pengukuran</h3>
     <p class="sub">Foto dari setiap inspeksi, terbaru di atas. Ketuk foto untuk memperbesar.</p>
@@ -2134,6 +2198,11 @@ const Demo = (() => {
     }, 250)),
     post: (action, body) => new Promise(ok => setTimeout(() => {
       if (action === 'uploadFoto') return ok({ success: true, fileId: 'demo' + Date.now(), url: '', ocr: /^v/.test(body.field) ? { angka: 225 + Math.round(Math.random() * 10), yakin: .9, info: 'ok' } : { angka: Math.round(Math.random() * 60 * 10) / 10, yakin: .9, info: 'ok' } });
+      if (action === 'ubahIdentitas') {
+        const d = detail[norm(body.data.kode)], n = body.data.nilai || {};
+        if (d) { ['alamat', 'penyulang', 'merk', 'pangkal'].forEach(k => { if (n[k] !== undefined) d[k] = n[k]; }); if (n.kapasitas) { d.kapasitasKva = +n.kapasitas; d.capacity = n.kapasitas; } if (n.latitude) { d.latitude = +n.latitude; d.longitude = +n.longitude; } }
+        return ok({ success: true, diubah: Object.keys(n).length, message: Object.keys(n).length + ' isian diperbarui (demo).' });
+      }
       if (action === 'simpanInspeksi') {
         const d = body.data, tot = [0, 0, 0, 0]; d.jurusan.forEach(r => r && r.forEach((x, i) => tot[i] += x || 0));
         const sum = tot[0] + tot[1] + tot[2], kva = sum * FK, k = (detail[norm(d.kode)] || {}).kapasitasKva || +d.daya, avg = sum / 3;
