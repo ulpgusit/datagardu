@@ -18,7 +18,9 @@ window.APP_CONFIG = {
   // Kosong = otomatis pakai alamat halaman yang sedang dibuka.
   PUBLIC_URL: 'https://ulpgusit.github.io/datagardu/',
   // Foto wajib di form inspeksi
-  FOTO_WAJIB: { j1: true, v: true, fotoFull: true, fotoPhbtr: true }
+  FOTO_WAJIB: { j1: true, v: true, fotoFull: true, fotoPhbtr: true },
+  // Keluar otomatis bila tidak ada aktivitas (menit). Lama sesi maksimum diatur di Code.gs (SESI_JAM).
+  IDLE_MENIT: { admin: 30, petugas: 60 }
   // PIN TIDAK ditulis di sini. PIN diatur di sheet KONFIGURASI WEBAPP;
   // pengguna mengetiknya sekali, lalu tersimpan di perangkatnya.
 };
@@ -344,6 +346,7 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .head-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0; }
 .head-status > .lbl { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .5px; }
 .head-status .prio-cell { flex-direction: row; align-items: center; gap: 6px; }
+.mode-petugas .tabs, .mode-petugas .top-cta, .mode-petugas .no-petugas, .mode-petugas #btnRefresh { display: none !important; }
 .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
@@ -657,7 +660,7 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 
 <footer>
   <span>#1 Energy Solutions</span>
-  <span><span id="updatedInfo"></span> <a href="#" id="logoutLink" onclick="logout();return false" style="display:none">· Keluar</a></span>
+  <span><span id="updatedInfo"></span> <a href="#" id="logoutLink" onclick="logout();return false" style="display:none">· Keluar</a> <a href="#" id="linkDashboard" onclick="keluarModePetugas();return false" style="display:none">· Buka dashboard</a></span>
   <span>PLN UP3 Nias · PLN UID Sumatera Utara</span>
 </footer>
 
@@ -684,6 +687,17 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
    ===================================================== */
 const CFG = window.APP_CONFIG;
 const params = new URLSearchParams(location.search);
+/* Mode petugas: hanya form inspeksi. Link: ...?petugas=1 (tersimpan di HP) atau login dengan PIN_PETUGAS */
+if (params.has('petugas')) localStorage.setItem('modePetugas', params.get('petugas') === '0' ? '0' : '1');
+let MODE_P = localStorage.getItem('modePetugas') === '1';
+let PERAN = null;
+function applyMode() {
+  document.body.classList.toggle('mode-petugas', MODE_P);
+  const h = document.querySelector('.brand h1'); if (h) h.textContent = MODE_P ? 'INSPEKSI GARDU' : 'DATA GARDU';
+  const d = document.getElementById('linkDashboard'); if (d) d.style.display = MODE_P && PERAN !== 'petugas' ? '' : 'none';
+}
+function keluarModePetugas() { localStorage.setItem('modePetugas', '0'); MODE_P = false; applyMode(); go('#/dashboard'); }
+function linkPetugas() { return (CFG.PUBLIC_URL || (location.origin + location.pathname)).replace(/[?#].*$/, '') + '?petugas=1'; }
 const DEMO = !CFG.API_URL || params.get('demo') === '1';
 
 const S = {
@@ -743,7 +757,7 @@ async function api(action, extra = {}) {
   const res = await fetch(u.toString(), { redirect: 'follow' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const data = await res.json();
-  if (data.auth) { localStorage.removeItem('kodeAkses'); localStorage.removeItem(LIST_KEY); return askKey(data.message).then(() => api(action, extra)); }
+  if (data.auth) { hapusSesi(); return askKey(data.message).then(() => api(action, extra)); }
   if (!data.success) throw new Error(data.message || 'Gagal mengambil data');
   return data;
 }
@@ -755,7 +769,7 @@ async function apiPost(action, body) {
     body: JSON.stringify(Object.assign({ action, key: localStorage.getItem('kodeAkses') || '' }, body)) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const data = await res.json();
-  if (data.auth) { localStorage.removeItem('kodeAkses'); return askKey(data.message).then(() => apiPost(action, body)); }
+  if (data.auth) { hapusSesi(); return askKey(data.message).then(() => apiPost(action, body)); }
   if (!data.success) throw new Error(data.message || 'Gagal');
   return data;
 }
@@ -770,20 +784,58 @@ function askKey(msg) {
   if (!keyWaiters) keyWaiters = [];
   return new Promise(ok => keyWaiters.push(ok));
 }
-document.addEventListener('submit', e => {
+document.addEventListener('submit', async e => {
   if (e.target.id !== 'loginForm') return;
   e.preventDefault();
   const v = $('#loginKey').value.trim(); if (!v) return;
-  localStorage.setItem('kodeAkses', v);
-  $('#loginKey').value = ''; $('#login').style.display = 'none';
-  const w = keyWaiters || []; keyWaiters = null; w.forEach(f => f());
+  const btn = e.target.querySelector('button'); btn.disabled = true; $('#loginMsg').textContent = '';
+  try {
+    let r;
+    if (DEMO) r = { success: true, token: 'demo', exp: Date.now() + 8 * 3600e3, peran: 'admin' };
+    else {
+      const res = await fetch(CFG.API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'masuk', pin: v }) });
+      r = await res.json();
+    }
+    if (!r.success) throw new Error(r.message || 'PIN salah.');
+    localStorage.setItem('kodeAkses', r.token); localStorage.setItem('sesiExp', r.exp); localStorage.setItem('sesiPeran', r.peran);
+    tandaiAktif();
+    $('#loginKey').value = ''; $('#login').style.display = 'none';
+    const w = keyWaiters || []; keyWaiters = null; w.forEach(f => f());
+  } catch (err) { $('#loginMsg').textContent = err.message; }
+  finally { btn.disabled = false; }
 });
-function logout() { localStorage.removeItem('kodeAkses'); localStorage.removeItem(LIST_KEY); location.reload(); }
+
+/* ---------- Sesi: kedaluwarsa & keluar otomatis bila tidak aktif ---------- */
+function hapusSesi() {
+  ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir', LIST_KEY].forEach(k => localStorage.removeItem(k));
+  sessionStorage.removeItem('pinEdit');
+  S.detailCache = {};
+}
+function sesiValid() {
+  if (DEMO) return true;
+  const t = localStorage.getItem('kodeAkses'), exp = +localStorage.getItem('sesiExp') || 0;
+  const idle = ((CFG.IDLE_MENIT || {})[localStorage.getItem('sesiPeran')] || 30) * 60000;
+  const akt = +localStorage.getItem('aktifTerakhir') || 0;
+  return !!t && /^t1\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
+}
+let aktifTimer = 0;
+function tandaiAktif() { const n = Date.now(); if (n - aktifTimer > 15000) { aktifTimer = n; localStorage.setItem('aktifTerakhir', n); } }
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { if (localStorage.getItem('kodeAkses')) tandaiAktif(); }, { passive: true, capture: true }));
+setInterval(() => {
+  if (DEMO || !localStorage.getItem('kodeAkses') || sesiValid()) return;
+  const exp = +localStorage.getItem('sesiExp') || 0;
+  hapusSesi();
+  S.items = []; S.byCode = {};
+  document.querySelectorAll('#dashBody, #detailBody, #tbl tbody').forEach(el => el.innerHTML = '');
+  askKey(Date.now() >= exp ? 'Sesi berakhir. Masukkan PIN lagi.' : 'Keluar otomatis karena tidak ada aktivitas. Masukkan PIN lagi.').then(() => { loadList(true); route(); });
+}, 30000);
+function logout() { hapusSesi(); location.reload(); }
 
 const LIST_KEY = 'gardu_list_v2';
 async function loadList(refresh) {
   let fromCache = false;
-  if (!refresh && !S.items.length) {
+  if (!sesiValid()) hapusSesi();   // data tersimpan di HP hanya dipakai bila sesi masih berlaku
+  if (!refresh && !S.items.length && sesiValid()) {
     try {
       const c = JSON.parse(localStorage.getItem(LIST_KEY) || 'null');
       if (c && c.demo === DEMO && c.api === CFG.API_URL) { applyList(c); fromCache = true; $('#updatedInfo').textContent += ' · memperbarui…'; }
@@ -828,6 +880,7 @@ function applyList(data) {
   S.limits = Object.assign(S.limits, data.config || {});
   S.config = data.config || {};
   const adaPertanyaan = (S.pertanyaan || []).length;
+  if (data.peran) { PERAN = data.peran; if (PERAN === 'petugas' && !MODE_P) { MODE_P = true; localStorage.setItem('modePetugas', '1'); route(); } applyMode(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.temuanPrio = data.temuanPrio || null; S.temuanBeban = data.temuanBeban || null;
   if (!adaPertanyaan && S.pertanyaan.length && location.hash.startsWith('#/gardu/')) setTimeout(route, 0);   // link/QR langsung ke gardu
@@ -1140,7 +1193,7 @@ function renderMap() {
 /* =====================================================
    DETAIL GARDU
    ===================================================== */
-function openGardu(kode) { go('#/gardu/' + encodeURIComponent(kode)); }
+function openGardu(kode) { go((MODE_P ? '#/input/' : '#/gardu/') + encodeURIComponent(kode)); }
 
 async function showDetail(kode) {
   const body = $('#detailBody');
@@ -1695,7 +1748,14 @@ async function showInput(kode) {
     body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Input inspeksi gardu</h3><p class="sub">Ketik nomor gardu yang akan diukur. Gardu yang belum pernah diinspeksi bisa langsung didaftarkan.</p>
       <div class="field"><label>Nomor gardu</label><input id="fKodeCari" list="dlGardu" placeholder="Contoh: GS 003" autocapitalize="characters" style="text-transform:uppercase"></div>
       <datalist id="dlGardu">${S.items.slice(0, 3000).map(x => `<option value="${esc(x.kode)}">${esc(x.penyulang)}</option>`).join('')}</datalist>
-      <button class="btn primary" id="fMulai" style="width:100%;justify-content:center;height:44px">Mulai inspeksi</button></div></div>`;
+      <button class="btn primary" id="fMulai" style="width:100%;justify-content:center;height:44px">Mulai inspeksi</button>
+      <p class="muted" style="font-size:12px;margin-top:10px">Tips: scan QR label di gardu untuk langsung membuka form gardu itu.</p></div>
+      <div class="card no-petugas"><h3>Link untuk petugas lapangan</h3>
+        <p class="sub">Petugas hanya melihat form inspeksi, tanpa dashboard. Kirim lewat WhatsApp, lalu petugas bisa memilih "Tambahkan ke layar utama" di browser HP.</p>
+        <div class="field"><input id="fLinkP" readonly value="${esc(linkPetugas())}"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="fSalinLink">Salin link</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Link input inspeksi gardu: ' + linkPetugas())}">Kirim ke WhatsApp</a></div>
+      </div></div>`;
+    $('#fSalinLink').onclick = async () => { try { await navigator.clipboard.writeText(linkPetugas()); toast('Link disalin'); } catch (e) { $('#fLinkP').select(); } };
     $('#fMulai').onclick = () => { const v = $('#fKodeCari').value.trim(); if (!v) return; const it = S.byCode[norm(v)]; go('#/input/' + encodeURIComponent(it ? it.kode : formatKode(v))); };
     $('#fKodeCari').addEventListener('keydown', e => { if (e.key === 'Enter') $('#fMulai').click(); });
     $('#stickySave').classList.remove('show');
@@ -2037,9 +2097,9 @@ async function simpanForm() {
       <div style="font-size:42px">✓</div><h3>Inspeksi ${esc(r.kode)} tersimpan (${r.jenis})</h3>
       <p class="sub">Beban ${fmt(h.kva, 1)} kVA · ${h.persen == null ? '–' : fmt(h.persen, 1) + '%'} · unbalance ${fmt(h.unbalance, 1)}%</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-        <a class="btn primary" href="#/gardu/${encodeURIComponent(r.kode)}">Lihat gardu</a>
+        <a class="btn primary no-petugas" href="#/gardu/${encodeURIComponent(r.kode)}">Lihat gardu</a>
         <a class="btn" href="#/input">Inspeksi gardu lain</a>
-        <a class="btn" href="#/jadwal">Jadwal</a>
+        <a class="btn no-petugas" href="#/jadwal">Jadwal</a>
       </div></div></div>`;
     FM = null;
     loadList(true);
@@ -2054,6 +2114,7 @@ async function simpanForm() {
    ===================================================== */
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
+  if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
   const view = ['dashboard', 'peta', 'daftar', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
   if (view !== 'input') $('#stickySave').classList.remove('show');
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
@@ -2241,7 +2302,8 @@ const Demo = (() => {
   if (DEMO) { const b = $('#banner'); b.textContent = 'Mode demo: data di halaman ini adalah data CONTOH, bukan data gardu asli. Isi API_URL di bagian PENGATURAN untuk memakai data spreadsheet.'; b.classList.add('show'); }
   // Link lama / QR: ?gardu=GS010
   const g = params.get('gardu');
-  if (g && !location.hash) location.replace('#/gardu/' + encodeURIComponent(g));
+  if (g && !location.hash) location.replace((MODE_P ? '#/input/' : '#/gardu/') + encodeURIComponent(g));
+  applyMode();
   route();
   loadList(false);
 })();
