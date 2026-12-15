@@ -350,6 +350,33 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.antri-bar { display: none; z-index: 900; background: #fff4d6; color: #5a3d00; border-bottom: 1px solid #f0d58a; padding: 8px 14px; font-size: 13px; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.antri-bar.show { display: flex; }
+.map-cari { position: relative; flex: 1 1 260px; min-width: 220px; }
+.map-cari input { width: 100%; }
+.map-sug { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 1200; max-height: 320px; overflow: auto; }
+.map-sug.show { display: block; }
+.map-sug .it { padding: 9px 12px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); }
+.map-sug .it:hover, .map-sug .it.on { background: var(--surface-2, rgba(0,0,0,.05)); }
+.pulse-wrap { pointer-events: none; }
+.pulse { position: absolute; inset: 0; border-radius: 50%; border: 4px solid #ff6a00; animation: pulse 1.4s ease-out infinite; }
+@keyframes pulse { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+.row-hapus td { opacity: .55; text-decoration: line-through; }
+.row-hapus td:last-child, .row-hapus td small { text-decoration: none; opacity: 1; }
+.tag-koreksi { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #e8f0ff; color: #1f4fa8; white-space: nowrap; }
+.koreksi-grid { display: grid; grid-template-columns: 70px repeat(4, 1fr); gap: 6px; align-items: center; }
+.koreksi-grid input, .modal input, .modal textarea, .modal select { width: 100%; height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; background: var(--surface); color: var(--text); font: inherit; }
+.modal textarea { height: 70px; padding: 8px; }
+.gps-box { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.gps-box.err { border-color: var(--bad); }
+.gps-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gps-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); }
+.gps-pill i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.gps-ok i { background: var(--ok); } .gps-warn i { background: var(--warn); animation: kedip 1.2s infinite; } .gps-bad i { background: var(--bad); }
+@keyframes kedip { 50% { opacity: .25; } }
+.btn.danger { background: var(--bad, #c0392b); border-color: var(--bad, #c0392b); color: #fff; }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 3000; padding: 16px; }
+.modal { background: var(--surface); color: var(--text); border-radius: 14px; padding: 18px; max-width: 440px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.3); max-height: 90vh; overflow: auto; }
 .btn-accent { background: var(--accent); border-color: var(--accent); color: #0b2f55; }
 .top-cta { height: 38px; border-radius: 10px; border: 0; padding: 0 12px; background: var(--accent); color: #0b2f55; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .top-cta svg { width: 18px; height: 18px; }
@@ -535,6 +562,7 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
     <a href="#/input" data-view="input">Input Inspeksi</a>
   </nav>
 </header>
+<div class="antri-bar no-print" id="antriBar"></div>
 
 <div class="banner" id="banner"></div>
 
@@ -547,6 +575,7 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
   <!-- ================= PETA ================= -->
   <section class="view" id="view-peta">
     <div class="toolbar">
+      <div class="map-cari"><input id="mapCari" type="search" placeholder="Cari gardu di peta (kode, nama, alamat)…" autocomplete="off"><div class="map-sug" id="mapSug"></div></div>
       <select id="mapPenyulang"><option value="">Semua penyulang</option></select>
       <select id="mapStatus">
         <option value="">Semua status</option>
@@ -726,6 +755,23 @@ const css = name => getComputedStyle(document.documentElement).getPropertyValue(
 const statusKey = it => (it.status === 'unknown' ? 'nodata' : it.status) || 'nodata';
 const fmtDate = ts => ts ? new Date(ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '–';
 function badge(st) { const s = STATUS[st] || STATUS.nodata; return `<span class="badge ${s.cls}"><span class="dot"></span>${s.icon} ${s.label}</span>`; }
+/* Kotak konfirmasi sendiri (tanpa alert/confirm bawaan browser). Hasil: Promise<boolean> */
+function tanya(judul, isi, ya, opsi) {
+  opsi = opsi || {};
+  return new Promise(ok => {
+    const w = document.createElement('div');
+    w.className = 'modal-bg';
+    w.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3>${esc(judul)}</h3><div class="sub" style="margin:6px 0 12px">${isi}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-m="0">${esc(opsi.batal || 'Batal')}</button><button class="btn ${opsi.bahaya === false ? 'primary' : 'danger'}" data-m="1">${esc(ya || 'Ya')}</button></div></div>`;
+    w.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== w) return; const v = b ? b.dataset.m === '1' : false; w.remove(); ok(v); });
+    document.body.appendChild(w);
+    w.querySelector('[data-m="1"]').focus();
+  });
+}
+function hapusJur(i) {
+  FM.j[i] = null; ['r', 's', 't', 'n'].forEach(f => { delete FM.foto['j' + (i + 1) + f]; delete FM.manual['j' + (i + 1) + f]; });
+  renderForm(false); updateHasil(); saveDraft();
+}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2200); }
 function go(hash) { if (location.hash !== hash) location.hash = hash; else route(); }
 
@@ -765,9 +811,14 @@ async function api(action, extra = {}) {
 /* POST ke Apps Script. text/plain supaya tidak kena CORS preflight. */
 async function apiPost(action, body) {
   if (DEMO) return Demo.post(action, body);
-  const res = await fetch(CFG.API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ action, key: localStorage.getItem('kodeAkses') || '' }, body)) });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const ctl = new AbortController(), batas = setTimeout(() => ctl.abort(), action === 'uploadFoto' ? 120000 : 60000);
+  let res;
+  try {
+    res = await fetch(CFG.API_URL, { method: 'POST', redirect: 'follow', signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action, key: localStorage.getItem('kodeAkses') || '' }, body)) });
+  } catch (e) { throw Object.assign(new Error(navigator.onLine ? 'Koneksi terputus / sinyal lemah' : 'Tidak ada sinyal internet'), { jaringan: true }); }
+  finally { clearTimeout(batas); }
+  if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { jaringan: res.status >= 500 || res.status === 429 });
   const data = await res.json();
   if (data.auth) { hapusSesi(); return askKey(data.message).then(() => apiPost(action, body)); }
   if (!data.success) throw new Error(data.message || 'Gagal');
@@ -1077,7 +1128,15 @@ const TEMUAN_GRUP = [
   ['Dengung trafo', /^Dengung/, { 'Dengung bising': 'bising', 'Dengung': 'sedang' }],
   ['Kabel PHBTR terbakar', /^Kabel PHBTR/, { 'Kabel PHBTR meleleh': 'meleleh', 'Kabel PHBTR terbakar': 'terbakar ringan' }],
   ['Overload', /^Overload level|^Beban waspada/, { 'Overload level 3': 'level 3', 'Overload level 2': 'level 2', 'Overload level 1': 'level 1', 'Beban waspada (>90%)': 'waspada >90%' }],
-  ['Unbalance', /^Unbalance|^Tidak seimbang/, { 'Unbalance berat': 'berat', 'Unbalance': 'unbalance', 'Tidak seimbang': 'tidak seimbang', 'Unbalance waspada': 'waspada' }]
+  ['Unbalance', /^Unbalance|^Tidak seimbang/, { 'Unbalance berat': 'berat', 'Unbalance': 'unbalance', 'Tidak seimbang': 'tidak seimbang', 'Unbalance waspada': 'waspada' }],
+  ['FCO', /^FCO/, { 'FCO semua putus': 'semua putus', 'FCO sebagian putus': 'sebagian putus', 'FCO semua di-jumper': 'semua jumper', 'FCO sebagian di-jumper': 'sebagian jumper', 'FCO tidak baik': 'tidak baik' }],
+  ['Lightning Arrester (LA)', /^LA /, { 'LA rusak semua': 'rusak semua', 'LA rusak sebagian': 'rusak sebagian', 'LA tidak ada': 'tidak ada', 'LA tidak terhubung semua': 'tidak terhubung semua', 'LA tidak terhubung sebagian': 'tidak terhubung sebagian' }],
+  ['Grounding LA', /^Grounding LA/, { 'Grounding LA terputus': 'terputus', 'Grounding LA tidak ada': 'tidak ada' }],
+  ['Grounding trafo', /^Grounding trafo/, { 'Grounding trafo terputus': 'terputus', 'Grounding trafo tidak ada': 'tidak ada' }],
+  ['Grounding LVC/PHBTR', /^Grounding LVC/, { 'Grounding LVC/PHBTR terputus': 'terputus', 'Grounding LVC/PHBTR tidak ada': 'tidak ada' }],
+  ['Skun primer', /^Skun primer/, { 'Skun primer tidak ada': 'tidak ada', 'Skun primer tidak lengkap': 'tidak lengkap' }],
+  ['Skun sekunder', /^Skun sekunder/, { 'Skun sekunder tidak ada': 'tidak ada', 'Skun sekunder tidak lengkap': 'tidak lengkap' }],
+  ['Lampu indikator', /^Lampu indikator/, { 'Lampu indikator tidak ada': 'tidak ada', 'Lampu indikator putus semua': 'putus semua', 'Lampu indikator putus sebagian': 'putus sebagian' }]
 ];
 function grupTemuan(t) { const g = TEMUAN_GRUP.find(g => g[1].test(t)); return g ? g[0] : t; }
 function levelTemuan(t) { const g = TEMUAN_GRUP.find(g => g[1].test(t)); return g ? (g[2][t] || t) : ''; }
@@ -1171,7 +1230,7 @@ function renderMap() {
     $('#mapLegend').innerHTML = STATUS_ORDER.map(k => `<span><i class="bg-${k}" style="border-radius:50%"></i>${STATUS[k].icon} ${STATUS[k].label}</span>`).join('');
   }
   const p = $('#mapPenyulang').value, st = $('#mapStatus').value;
-  S.markers.clearLayers();
+  S.markers.clearLayers(); S.markerBy = {};
   const pts = [];
   let noCoord = 0, shown = 0;
   S.items.forEach(x => {
@@ -1182,13 +1241,57 @@ function renderMap() {
     const k = statusKey(x);
     const m = L.circleMarker([lat, lng], { radius: 7, weight: 2, color: '#fff', fillColor: css('--' + ({ over: 'bad', normal: 'ok', under: 'warn', nodata: 'none' })[k]), fillOpacity: 1 });
     m.bindPopup(`<b>${esc(x.kode)}</b> · ${esc(x.namaGardu)}<br>${esc(x.penyulang)} · ${fmt(x.kapasitasKva)} kVA<br>Beban: <b>${fmt(x.bebanMaksPersen, 1)}%</b> · ${STATUS[k].icon} ${STATUS[k].label}<br><a href="#/gardu/${encodeURIComponent(x.kode)}">Lihat detail →</a>`);
-    m.addTo(S.markers); pts.push([lat, lng]); shown++;
+    m.addTo(S.markers); S.markerBy[norm(x.kode)] = m; pts.push([lat, lng]); shown++;
   });
-  if (pts.length) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
+  if (pts.length && !S.mapFokus) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   $('#mapInfo').textContent = shown + ' gardu di peta' + (noCoord ? ' · ' + noCoord + ' tanpa koordinat' : '');
   setTimeout(() => S.map.invalidateSize(), 50);
 }
-['#mapPenyulang', '#mapStatus'].forEach(s => $(s).addEventListener('change', renderMap));
+['#mapPenyulang', '#mapStatus'].forEach(s => $(s).addEventListener('change', () => { S.mapFokus = null; renderMap(); }));
+
+/* Cari gardu di peta: zoom + sorot */
+function cariPeta(text) {
+  const t = norm(text), tl = String(text || '').toLowerCase().trim();
+  if (!tl) return [];
+  return S.items.map(x => {
+    const k = norm(x.kode); let sc = 0;
+    if (k === t) sc = 100; else if (k.startsWith(t)) sc = 80; else if (k.includes(t)) sc = 60;
+    else if ((x.namaGardu || '').toLowerCase().includes(tl)) sc = 40; else if ((x.alamat || '').toLowerCase().includes(tl)) sc = 30; else if ((x.penyulang || '').toLowerCase().includes(tl)) sc = 10;
+    return [sc, x];
+  }).filter(a => a[0]).sort((a, b) => b[0] - a[0] || a[1].kode.localeCompare(b[1].kode)).slice(0, 8).map(a => a[1]);
+}
+function sorotPeta(kode) {
+  const x = S.byCode[norm(kode)]; if (!x || !S.map) return;
+  $('#mapSug').classList.remove('show'); $('#mapCari').value = x.kode;
+  const lat = parseFloat(x.latitude), lng = parseFloat(x.longitude);
+  if (!isFinite(lat) || !isFinite(lng) || !lat || !lng) { toast('Gardu ' + x.kode + ' belum punya koordinat'); return; }
+  let m = S.markerBy && S.markerBy[norm(x.kode)];
+  if (!m) { $('#mapPenyulang').value = ''; $('#mapStatus').value = ''; S.mapFokus = x.kode; renderMap(); m = S.markerBy[norm(x.kode)]; }
+  S.mapFokus = x.kode;
+  if (S.sorot) S.map.removeLayer(S.sorot);
+  S.sorot = L.layerGroup([
+    L.marker([lat, lng], { icon: L.divIcon({ className: 'pulse-wrap', html: '<span class="pulse"></span>', iconSize: [64, 64], iconAnchor: [32, 32] }), interactive: false, keyboard: false }),
+    L.circleMarker([lat, lng], { radius: 12, weight: 4, color: '#ff6a00', fillColor: m ? m.options.fillColor : '#ff6a00', fillOpacity: 1 })
+      .bindPopup(m ? m.getPopup().getContent() : esc(x.kode))
+  ]).addTo(S.map);
+  S.map.flyTo([lat, lng], Math.max(S.map.getZoom(), 17), { duration: 0.8 });
+  setTimeout(() => S.sorot.eachLayer(l => l.openPopup && l.getPopup && l.getPopup() && l.openPopup()), 900);
+}
+let mapSugIdx = -1;
+$('#mapCari').addEventListener('input', e => {
+  const r = cariPeta(e.target.value), box = $('#mapSug'); mapSugIdx = -1;
+  if (!e.target.value.trim()) { box.classList.remove('show'); if (S.sorot) { S.map.removeLayer(S.sorot); S.sorot = null; S.mapFokus = null; } return; }
+  box.innerHTML = r.length ? r.map(x => `<div class="it" data-kode="${esc(x.kode)}"><b>${esc(x.kode)}</b> <span class="muted">${esc(x.namaGardu !== x.kode ? x.namaGardu + ' · ' : '')}${esc(x.penyulang)}${x.latitude ? '' : ' · tanpa koordinat'}</span></div>`).join('') : '<div class="it muted">Tidak ditemukan</div>';
+  box.classList.add('show');
+});
+$('#mapCari').addEventListener('keydown', e => {
+  const its = [...$('#mapSug').querySelectorAll('[data-kode]')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mapSugIdx = Math.max(0, Math.min(its.length - 1, mapSugIdx + (e.key === 'ArrowDown' ? 1 : -1))); its.forEach((x, i) => x.classList.toggle('on', i === mapSugIdx)); }
+  else if (e.key === 'Enter') { e.preventDefault(); const it = its[mapSugIdx] || its[0]; if (it) sorotPeta(it.dataset.kode); }
+  else if (e.key === 'Escape') $('#mapSug').classList.remove('show');
+});
+$('#mapSug').addEventListener('click', e => { const it = e.target.closest('[data-kode]'); if (it) sorotPeta(it.dataset.kode); });
+document.addEventListener('click', e => { if (!e.target.closest('.map-cari')) $('#mapSug').classList.remove('show'); });
 
 /* =====================================================
    DETAIL GARDU
@@ -1213,6 +1316,8 @@ async function showDetail(kode) {
   if (norm(decodeURIComponent((location.hash.split('/')[2] || ''))) !== key) return; // sudah pindah halaman
 
   const L = S.limits;
+  S.detailAktif = d;
+  const rAktif = (d.riwayat || []).filter(r => !r.dihapus);
   const hasCoord = d.latitude && d.longitude;
   const mapsUrl = hasCoord ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.latitude + ',' + d.longitude) : '';
   const fact = (k, v) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div></div>`;
@@ -1226,8 +1331,10 @@ async function showDetail(kode) {
       <div class="actions">
         <a class="btn btn-accent" href="#/input/${encodeURIComponent(d.kode)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Inspeksi</a>
         <a class="btn" href="#/qr/${encodeURIComponent(d.kode)}">QR</a>
+        ${hasCoord ? `<a class="btn" href="#/peta/${encodeURIComponent(d.kode)}">Lihat di peta</a>` : ''}
         ${mapsUrl ? `<a class="btn" href="${mapsUrl}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Navigasi</a>` : ''}
         <button class="btn" id="btnShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v14"/></svg>Bagikan</button>
+        <button class="btn" id="btnPdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14l3 3 3-3"/></svg>Simpan PDF</button>
         <button class="btn" onclick="window.print()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Cetak</button>
       </div>
     </div>
@@ -1260,8 +1367,8 @@ async function showDetail(kode) {
 
     <div class="grid two section-gap">
       <div class="card">
-        <h3>Kondisi gardu</h3>
-        <p class="sub">${d.kondisi && d.kondisi.ts ? 'Dari inspeksi ' + fmtDate(d.kondisi.ts) : 'Dari data BOARD'}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Kondisi gardu</h3>${isAdmin() ? '<button class="btn no-print" id="btnUbahKondisi" style="height:32px">Ubah kondisi</button>' : ''}</div>
+        <p class="sub">${d.kondisi && d.kondisi.sumber === 'koreksi' ? 'Dikoreksi admin ' + fmtDate(d.kondisi.ts) + (d.kondisi.oleh ? ' oleh ' + esc(d.kondisi.oleh) : '') : d.kondisi && d.kondisi.ts ? 'Dari inspeksi ' + fmtDate(d.kondisi.ts) : 'Dari data BOARD'}</p>
         ${(d.temuanDetail || []).length ? `<div class="chips" style="margin-bottom:10px">${d.temuanDetail.slice().sort((a, b) => a.p < b.p ? -1 : 1).map(t => `<span class="chip">${prioBadge(t.p)} ${esc(t.item)}</span>`).join('')}</div>` : '<div class="st-normal" style="margin-bottom:10px">✓ Tidak ada temuan</div>'}
         <div class="facts">${(S.pertanyaan || []).filter(q => d.kondisi && d.kondisi.jawaban[q.key]).map(q => `<div class="fact"><div class="k">${esc(q.label)}</div><div class="v">${esc(d.kondisi.jawaban[q.key])}</div></div>`).join('') || '<div class="muted">Belum ada jawaban kondisi.</div>'}</div>
       </div>
@@ -1276,20 +1383,15 @@ async function showDetail(kode) {
     <div class="card section-gap">
       <h3>Riwayat beban</h3>
       <p class="sub">Beban (%) setiap pengukuran. Garis putus-putus = batas overload ${L.overload}%.</p>
-      ${historyChart(d.riwayat || [])}
-      ${historyTable(d.riwayat || [])}
+      ${historyChart(rAktif)}
+      ${historyTable(isAdmin() ? (d.riwayat || []) : rAktif)}
     </div>`;
-  body.insertAdjacentHTML('beforeend', fotoGaleri(d.riwayat || []));
+  body.insertAdjacentHTML('beforeend', fotoGaleri(rAktif));
 
   const img = $('#photo img');
   if (img) img.addEventListener('click', () => { const lb = $('#lightbox'); lb.querySelector('img').src = img.src.replace('sz=w1000', 'sz=w2000'); lb.style.display = 'grid'; });
-  $('#btnShare').addEventListener('click', async () => {
-    const url = location.origin + location.pathname + '?gardu=' + encodeURIComponent(d.kode);
-    const text = `Gardu ${d.kode} - ${d.namaGardu}\nPenyulang: ${d.penyulang}\nBeban: ${fmt(d.bebanMaksPersen, 1)}% (${STATUS[statusKey(d)].label})\n${url}`;
-    if (navigator.share) { try { await navigator.share({ title: 'Gardu ' + d.kode, text }); return; } catch (e) { return; } }
-    try { await navigator.clipboard.writeText(text); toast('Info gardu disalin, tinggal tempel di WhatsApp'); }
-    catch (e) { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); }
-  });
+  $('#btnShare').addEventListener('click', () => menuBagikan(d));
+  $('#btnPdf').addEventListener('click', () => pdfGardu(d, 'simpan'));
   bindHistoryHover();
   $('#btnUbahIdent').addEventListener('click', () => formIdentitas(d));
   const fk = body.querySelector('[data-fixkoor]');
@@ -1299,8 +1401,8 @@ async function showDetail(kode) {
 function inspCard(x, tag, title, colorVar) {
   const has = x && x.num;
   const head = `<div class="insp-head"><div><h3><span class="tag" style="background:var(${colorVar})">${tag}</span>${title}</h3>
-     <div class="muted" style="font-size:12px">Tanggal inspeksi: <b>${esc(has ? x.tanggal : '–')}</b></div></div>
-     ${has ? badge(classifyLocal(x)) : ''}</div>`;
+     <div class="muted" style="font-size:12px">Tanggal inspeksi: <b>${esc(has ? x.tanggal : '–')}</b>${has && x.dikoreksi ? ' <span class="tag-koreksi">dikoreksi admin</span>' : ''}</div></div>
+     <div style="display:flex;gap:6px;align-items:center">${has ? badge(classifyLocal(x)) : ''}${has && x.kunci && isAdmin() ? `<button class="btn no-print" data-koreksi="${esc(x.kunci)}" style="height:28px;padding:0 8px" title="Ubah pengukuran ini">Ubah</button>` : ''}</div></div>`;
   if (!has) return `<div class="card">${head}<div class="empty">Belum ada data ${tag}.</div></div>`;
   const L = S.limits, p = x.num.bebanPersen;
   const st = classifyLocal(x);
@@ -1386,7 +1488,7 @@ function bindHistoryHover() {
 /* ---------- Ubah identitas gardu (PIN edit) ---------- */
 function formIdentitas(d, fokusKoordinat) {
   const card = $('#identCard');
-  const F = [['alamat', 'Alamat', d.alamat], ['penyulang', 'Penyulang', d.penyulang], ['merk', 'Merk trafo', d.merk], ['kapasitas', 'Kapasitas (kVA)', d.kapasitasKva],
+  const F = [['nama', 'Nama gardu', d.namaGardu], ['alamat', 'Alamat', d.alamat], ['penyulang', 'Penyulang', d.penyulang], ['merk', 'Merk trafo', d.merk], ['kapasitas', 'Kapasitas (kVA)', d.kapasitasKva],
     ['tap', 'Tap trafo', (d.aset && d.aset.tap) || ''], ['pangkal', 'Pangkal / section / lateral', d.pangkal], ['kepemilikan', 'Kepemilikan (kosong bila PLN)', (d.aset && d.aset.kepemilikan) || ''],
     ['latitude', 'Latitude', d.latitude], ['longitude', 'Longitude', d.longitude]];
   const awal = {};
@@ -1402,7 +1504,7 @@ function formIdentitas(d, fokusKoordinat) {
     <button type="button" class="btn" id="edGps" style="margin:4px 0 10px">Pakai lokasi HP saat ini</button>
     <div class="row2">
       <div class="field"><label>Nama Anda *</label><input id="edOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
-      <div class="field"><label>PIN edit *</label><input id="edPin" type="password" inputmode="numeric" autocomplete="off" value="${esc(sessionStorage.getItem('pinEdit') || '')}"></div>
+      ${isAdmin() ? '' : `<div class="field"><label>PIN edit *</label><input id="edPin" type="password" inputmode="numeric" autocomplete="off" value="${esc(sessionStorage.getItem('pinEdit') || '')}"></div>`}
     </div>
     <div class="errors" id="edErr"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="edSimpan">Simpan ke data sumber</button><button class="btn" id="edBatal">Batal</button></div>`;
@@ -1421,13 +1523,13 @@ function formIdentitas(d, fokusKoordinat) {
     const nilai = {};
     card.querySelectorAll('[data-ed]').forEach(i => { if (i.value.trim() !== awal[i.dataset.ed]) nilai[i.dataset.ed] = i.value.trim(); });
     if (nilai.latitude !== undefined || nilai.longitude !== undefined) { nilai.latitude = card.querySelector('[data-ed="latitude"]').value.trim(); nilai.longitude = card.querySelector('[data-ed="longitude"]').value.trim(); }
-    const err = $('#edErr'), oleh = $('#edOleh').value.trim(), pin = $('#edPin').value.trim();
-    const msg = !Object.keys(nilai).length ? 'Belum ada yang diubah.' : !oleh ? 'Isi nama Anda.' : !pin ? 'Isi PIN edit.' : '';
+    const err = $('#edErr'), oleh = $('#edOleh').value.trim(), pin = $('#edPin') ? $('#edPin').value.trim() : '';
+    const msg = !Object.keys(nilai).length ? 'Belum ada yang diubah.' : !oleh ? 'Isi nama Anda.' : !pin && !isAdmin() ? 'Isi PIN edit.' : '';
     if (msg) { err.textContent = msg; err.classList.add('show'); return; }
     const b = $('#edSimpan'); b.disabled = true; b.textContent = 'Menyimpan…';
     try {
       const r = await apiPost('ubahIdentitas', { pinEdit: pin, data: { kode: d.kode, oleh, nilai } });
-      sessionStorage.setItem('pinEdit', pin); localStorage.setItem('petugas', oleh);
+      if (pin) sessionStorage.setItem('pinEdit', pin); localStorage.setItem('petugas', oleh);
       toast(r.message || 'Tersimpan');
       delete S.detailCache[norm(d.kode)];
       await loadList(true);
@@ -1467,10 +1569,184 @@ document.addEventListener('click', e => {
 
 function historyTable(rows) {
   if (!rows.length) return '';
-  return `<details style="margin-top:12px"><summary class="muted" style="cursor:pointer">Lihat tabel riwayat (${rows.length} pengukuran)</summary>
-    <div class="table-wrap" style="margin-top:8px"><table class="data"><thead><tr><th>Tanggal</th><th>Jenis</th><th class="r">Beban kVA</th><th class="r">Beban %</th><th class="r">Unbalance %</th><th>Keterangan</th><th>Petugas</th><th>Foto</th></tr></thead>
-    <tbody>${rows.slice().reverse().map(r => `<tr style="cursor:default"><td>${esc(r.tanggal)}</td><td>${r.jenis}</td><td class="r num">${esc(r.bebanKva)}</td><td class="r num">${r.num && r.num.bebanPersen != null ? fmt(r.num.bebanPersen, 1) : esc(r.bebanPersen)}</td><td class="r num">${r.num && r.num.unbalance != null ? fmt(r.num.unbalance, 1) : esc(r.unbalance)}</td><td>${esc(r.keterangan)}</td><td>${esc(r.petugas || '')}</td><td>${r.foto ? Object.values(r.foto).slice(0, 6).map((id, i) => `<a href="https://drive.google.com/open?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">${i + 1}</a>`).join(' ') : ''}</td></tr>`).join('')}</tbody></table></div></details>`;
+  const adm = isAdmin(), nHapus = rows.filter(r => r.dihapus).length;
+  return `<details style="margin-top:12px" ${S.bukaRiwayat ? 'open' : ''} id="riwayatBox"><summary class="muted" style="cursor:pointer">${adm ? 'Lihat / ubah / hapus' : 'Lihat'} tabel riwayat (${rows.length - nHapus} pengukuran${nHapus ? ', ' + nHapus + ' dihapus' : ''})</summary>
+    ${adm ? '<p class="muted no-print" style="font-size:12px;margin:6px 0 0">Admin: pengukuran yang salah, tidak akurat, atau duplikat bisa diubah atau dihapus. Data asli di spreadsheet tidak hilang, semua perubahan dicatat di sheet KOREKSI INSPEKSI dan bisa dipulihkan.</p>' : ''}
+    <div class="table-wrap" style="margin-top:8px"><table class="data"><thead><tr><th>Tanggal</th><th>Jenis</th><th class="r">Beban kVA</th><th class="r">Beban %</th><th class="r">Unbalance %</th><th>Keterangan</th><th>Petugas</th><th>Foto</th>${adm ? '<th class="no-print">Aksi</th>' : ''}</tr></thead>
+    <tbody>${rows.slice().reverse().map(r => `<tr style="cursor:default" class="${r.dihapus ? 'row-hapus' : ''}"><td>${esc(r.tanggal)}${r.dikoreksi ? ' <span class="tag-koreksi">dikoreksi</span>' : ''}${r.dihapus ? `<br><small>Dihapus: ${esc(r.alasanHapus || '-')}</small>` : ''}</td><td>${r.jenis}</td><td class="r num">${esc(r.bebanKva)}</td><td class="r num">${r.num && r.num.bebanPersen != null ? fmt(r.num.bebanPersen, 1) : esc(r.bebanPersen)}</td><td class="r num">${r.num && r.num.unbalance != null ? fmt(r.num.unbalance, 1) : esc(r.unbalance)}</td><td>${esc(r.keterangan)}</td><td>${esc(r.petugas || '')}</td><td>${r.foto ? Object.values(r.foto).slice(0, 6).map((id, i) => `<a href="https://drive.google.com/open?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">${i + 1}</a>`).join(' ') : ''}</td>${adm ? `<td class="no-print" style="white-space:nowrap">${!r.kunci ? '' : r.dihapus ? `<button class="btn" data-pulihkan="${esc(r.kunci)}" style="height:28px;padding:0 8px">Pulihkan</button>` : `<button class="btn" data-koreksi="${esc(r.kunci)}" style="height:28px;padding:0 8px">Ubah</button> <button class="btn" data-hapusinsp="${esc(r.kunci)}" style="height:28px;padding:0 8px;color:var(--bad-text)">Hapus</button>`}</td>` : ''}</tr>`).join('')}</tbody></table></div></details>`;
 }
+
+/* =====================================================
+   BAGIKAN: TEKS WHATSAPP / PDF
+   ===================================================== */
+function teksGardu(d) {
+  const url = (CFG.PUBLIC_URL || (location.origin + location.pathname)).replace(/[?#].*$/, '') + '?gardu=' + encodeURIComponent(d.kode);
+  const ukur = (x, nm) => x && x.num ? `${nm} ${x.tanggal}: ${x.bebanKva} kVA (${x.num.bebanPersen != null ? fmt(x.num.bebanPersen, 1) + '%' : x.bebanPersen}) · unbalance ${x.num.unbalance != null ? fmt(x.num.unbalance, 1) + '%' : '-'}` : `${nm}: belum ada data`;
+  const tem = (d.temuanDetail || []).slice().sort((a, b) => a.p < b.p ? -1 : 1);
+  return [
+    `*Gardu ${d.kode}*${d.namaGardu && d.namaGardu !== d.kode ? ' – ' + d.namaGardu : ''}`,
+    `Penyulang ${d.penyulang} · ${fmt(d.kapasitasKva)} kVA · ${d.merk}`,
+    `Alamat: ${d.alamat}`,
+    `Status beban: *${STATUS[statusKey(d)].label}*${d.bebanMaksPersen != null ? ' (' + fmt(d.bebanMaksPersen, 1) + '%)' : ''}`,
+    ukur(d.lwbp, 'LWBP'), ukur(d.wbp, 'WBP'),
+    d.prioritas ? `Prioritas HAR: *${PRIO[d.prioritas] || d.prioritas}*` : 'Prioritas HAR: -',
+    tem.length ? 'Temuan:\n' + tem.map(t => `- ${t.item} (${t.p})`).join('\n') : 'Temuan: tidak ada',
+    d.latitude && d.longitude ? `Lokasi: https://www.google.com/maps/search/?api=1&query=${d.latitude},${d.longitude}` : '',
+    `Detail: ${url}`
+  ].filter(Boolean).join('\n');
+}
+function menuBagikan(d) {
+  const w = bukaModal(`<h3>Bagikan gardu ${esc(d.kode)}</h3><p class="sub">Pilih bentuk yang mau dibagikan.</p>
+    <div style="display:grid;gap:8px">
+      <button class="btn primary" data-bg="wa" style="height:46px;justify-content:flex-start">💬 Teks ke WhatsApp</button>
+      <button class="btn" data-bg="salin" style="height:46px;justify-content:flex-start">📋 Salin teks (tempel di aplikasi lain)</button>
+      <button class="btn" data-bg="pdf" style="height:46px;justify-content:flex-start">📄 File PDF (lengkap dengan foto)</button>
+    </div>
+    <details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12px">Lihat teks</summary><pre style="white-space:pre-wrap;font-size:12px;background:var(--surface-2, rgba(0,0,0,.04));padding:8px;border-radius:8px">${esc(teksGardu(d))}</pre></details>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" data-tutup>Tutup</button></div>`);
+  w.addEventListener('click', async e => {
+    const b = e.target.closest('[data-bg]'); if (!b) return;
+    const t = teksGardu(d);
+    if (b.dataset.bg === 'wa') { window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); w.remove(); }
+    else if (b.dataset.bg === 'salin') { try { await navigator.clipboard.writeText(t); toast('Teks disalin'); w.remove(); } catch (er) { const pre = w.querySelector('pre'); w.querySelector('details').open = true; const r = document.createRange(); r.selectNodeContents(pre); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Tekan lama lalu salin'); } }
+    else { w.remove(); pdfGardu(d, 'bagikan'); }
+  });
+}
+async function pdfGardu(d, mode) {
+  if (DEMO) { toast('PDF dibuat dari data asli. Di mode demo memakai menu Cetak > Simpan sebagai PDF.'); return window.print(); }
+  const btn = $('#btnPdf'); const lama = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Membuat PDF…'; }
+  toast('Membuat PDF, tunggu sebentar…');
+  try {
+    const r = await api('pdf', { kode: d.kode });
+    const bytes = Uint8Array.from(atob(r.pdf), c => c.charCodeAt(0));
+    const file = new File([bytes], r.nama || ('Gardu ' + d.kode + '.pdf'), { type: 'application/pdf' });
+    if (mode === 'bagikan' && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Gardu ' + d.kode, text: 'Data gardu ' + d.kode }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    toast(mode === 'bagikan' ? 'PDF diunduh. Lampirkan dari folder Download di WhatsApp.' : 'PDF tersimpan di folder Download');
+  } catch (e) { toast('Gagal membuat PDF: ' + e.message); }
+  finally { if (btn) { btn.disabled = false; btn.innerHTML = lama; } }
+}
+
+/* =====================================================
+   ADMIN: UBAH / HAPUS PENGUKURAN, UBAH KONDISI
+   ===================================================== */
+function isAdmin() { return DEMO || PERAN === 'admin' || (!PERAN && localStorage.getItem('sesiPeran') === 'admin'); }
+function bukaModal(html) {
+  const w = document.createElement('div'); w.className = 'modal-bg';
+  w.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="max-width:560px">${html}</div>`;
+  document.body.appendChild(w);
+  w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-tutup]')) w.remove(); });
+  return w;
+}
+function olehHtml() {
+  return `<div class="row2" style="margin-top:8px"><div class="field"><label>Nama Anda *</label><input id="mOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
+    <div class="field"><label>Alasan</label><input id="mAlasan" placeholder="contoh: salah ketik arus"></div></div>`;
+}
+async function kirimAdmin(w, action, data, btnText) {
+  const err = w.querySelector('.errors'), b = w.querySelector('[data-simpan]');
+  const oleh = (w.querySelector('#mOleh') || {}).value || '';
+  if (!oleh.trim()) { err.textContent = 'Isi nama Anda.'; err.classList.add('show'); return; }
+  data.oleh = oleh.trim(); if (w.querySelector('#mAlasan') && data.alasan === undefined) data.alasan = w.querySelector('#mAlasan').value.trim();
+  b.disabled = true; b.textContent = 'Menyimpan…';
+  try {
+    const r = await apiPost(action, { data });
+    localStorage.setItem('petugas', data.oleh);
+    w.remove(); toast(r.message || 'Tersimpan');
+    delete S.detailCache[norm(data.kode)]; S.bukaRiwayat = true;
+    await loadList(true); route();
+  } catch (e) { err.textContent = 'Gagal: ' + e.message; err.classList.add('show'); b.disabled = false; b.textContent = btnText; }
+}
+function cariRiwayat(kunci) { const d = S.detailAktif; return d && (d.riwayat || []).find(r => r.kunci === kunci); }
+function toLocalInput(ts) { const d = new Date(ts); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+function formKoreksi(kunci) {
+  const d = S.detailAktif, r = cariRiwayat(kunci); if (!r) return toast('Pengukuran tidak ditemukan');
+  const n = r.num || {}, jur = [n.kiri, n.tengah, n.kanan], v = n.volt || [];
+  const val = x => x == null ? '' : String(x).replace('.', ',');
+  const w = bukaModal(`<h3>Ubah pengukuran ${esc(d.kode)}</h3><p class="sub">${esc(r.jenis)} · ${esc(r.tanggal)}. Kosongkan satu jurusan bila tidak dipakai.</p>
+    <div class="koreksi-grid"><b></b><b>R</b><b>S</b><b>T</b><b>N</b>
+      ${['Kiri', 'Tengah', 'Kanan'].map((nm, ji) => `<span>${nm}</span>${[0, 1, 2, 3].map(fi => `<input inputmode="decimal" data-kj="${ji}_${fi}" value="${esc(val(jur[ji] && jur[ji][fi]))}">`).join('')}`).join('')}
+      <span>Tegangan</span>${[0, 1, 2].map(i => `<input inputmode="decimal" data-kv="${i}" value="${esc(val(v[i]))}" placeholder="${['R-N', 'S-N', 'T-N'][i]}">`).join('')}<small class="muted" style="align-self:center">R-N · S-N · T-N</small>
+    </div>
+    <div class="row2" style="margin-top:10px"><div class="field"><label>Tanggal & jam ukur</label><input type="datetime-local" id="mWaktu" value="${r.ts ? toLocalInput(r.ts) : ''}"></div>
+      <div class="field"><label>Petugas</label><input id="mPetugas" value="${esc(r.petugas || '')}"></div></div>
+    <div class="field"><label>Catatan</label><textarea id="mCatatan">${esc(r.catatan || '')}</textarea></div>
+    ${olehHtml()}
+    <div class="errors"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" data-tutup>Batal</button><button class="btn primary" data-simpan>Simpan perubahan</button></div>`);
+  w.querySelector('[data-simpan]').onclick = () => {
+    const jurusan = [0, 1, 2].map(ji => { const a = [0, 1, 2, 3].map(fi => readNum(w.querySelector(`[data-kj="${ji}_${fi}"]`).value)); return a.some(x => x != null) ? a : null; });
+    const tegangan = [0, 1, 2].map(i => readNum(w.querySelector(`[data-kv="${i}"]`).value)).concat(v[3] == null ? null : v[3]);
+    const err = w.querySelector('.errors');
+    const msg = !jurusan.some(Boolean) ? 'Isi minimal satu jurusan.' : jurusan.some(a => a && a.slice(0, 3).some(x => x == null)) ? 'Arus R, S, T jurusan yang diisi harus lengkap.' : '';
+    if (msg) { err.textContent = msg; err.classList.add('show'); return; }
+    const wv = w.querySelector('#mWaktu').value;
+    kirimAdmin(w, 'koreksiInspeksi', { kode: d.kode, kunci, aksi: 'UBAH', data: { jurusan, tegangan, waktu: wv ? new Date(wv).toISOString() : null, petugas: w.querySelector('#mPetugas').value, catatan: w.querySelector('#mCatatan').value } }, 'Simpan perubahan');
+  };
+}
+function formHapus(kunci) {
+  const d = S.detailAktif, r = cariRiwayat(kunci); if (!r) return;
+  const alasan = ['Data tidak akurat', 'Duplikat', 'Salah gardu', 'Salah input', 'Tidak diperlukan'];
+  const w = bukaModal(`<h3>Hapus pengukuran ${esc(d.kode)}?</h3><p class="sub">${esc(r.jenis)} · ${esc(r.tanggal)} · beban ${esc(r.bebanKva)} kVA (${r.num && r.num.bebanPersen != null ? fmt(r.num.bebanPersen, 1) + '%' : '-'}). Pengukuran disembunyikan dari dashboard, peringkat, dan laporan. Bisa dipulihkan kapan saja.</p>
+    <div class="opts" id="mAlasanOpt">${alasan.map(a => `<button type="button" class="opt" data-al="${esc(a)}">${esc(a)}</button>`).join('')}</div>
+    <div class="row2" style="margin-top:8px"><div class="field"><label>Nama Anda *</label><input id="mOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
+      <div class="field"><label>Keterangan (opsional)</label><input id="mKet"></div></div>
+    <div class="errors"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" data-tutup>Batal</button><button class="btn danger" data-simpan>Hapus pengukuran</button></div>`);
+  let pilih = '';
+  w.querySelector('#mAlasanOpt').addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (!b) return; pilih = b.dataset.al; w.querySelectorAll('[data-al]').forEach(x => x.classList.toggle('on', x === b)); });
+  w.querySelector('[data-simpan]').onclick = () => {
+    const ket = w.querySelector('#mKet').value.trim(), al = [pilih, ket].filter(Boolean).join(': ');
+    if (!al) { const e = w.querySelector('.errors'); e.textContent = 'Pilih alasan hapus.'; e.classList.add('show'); return; }
+    kirimAdmin(w, 'koreksiInspeksi', { kode: d.kode, kunci, aksi: 'HAPUS', alasan: al }, 'Hapus pengukuran');
+  };
+}
+function formKondisi() {
+  const d = S.detailAktif, Q = (S.pertanyaan || []).filter(q => q.tipe !== 'angka' || true);
+  const jaw = Object.assign({}, (d.kondisi && d.kondisi.jawaban) || {});
+  const qh = q => {
+    const cur = jaw[q.key] || '';
+    if (q.tipe === 'angka') return `<div class="q"><div class="ql"><span>${esc(q.label)}</span></div><input data-mq="${q.key}" inputmode="decimal" value="${esc(cur)}"></div>`;
+    const sel = q.tipe === 'multi' ? cur.split(',').map(x => x.trim()) : [cur];
+    return `<div class="q"><div class="ql"><span>${esc(q.label)}</span>${cur && !q.opsi.includes(cur) && q.tipe !== 'multi' ? `<small>data lama: ${esc(cur)}</small>` : ''}</div><div class="opts">${q.opsi.map(o => `<button type="button" class="opt ${sel.includes(o) ? 'on' : ''}" data-mopt="${q.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+  };
+  const w = bukaModal(`<h3>Ubah kondisi ${esc(d.kode)}</h3><p class="sub">Berlaku sampai ada inspeksi baru yang lebih baru.</p>${Q.map(qh).join('')}${olehHtml()}<div class="errors"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" data-tutup>Batal</button><button class="btn primary" data-simpan>Simpan kondisi</button></div>`);
+  w.addEventListener('click', e => {
+    const b = e.target.closest('[data-mopt]'); if (!b) return;
+    const q = Q.find(x => x.key === b.dataset.mopt), v = b.dataset.v;
+    if (q.tipe === 'multi') {
+      let sel = (jaw[q.key] || '').split(',').map(x => x.trim()).filter(Boolean);
+      if (v === 'BAIK') sel = sel.includes('BAIK') ? [] : ['BAIK'];
+      else { sel = sel.filter(x => x !== 'BAIK'); sel = sel.includes(v) ? sel.filter(x => x !== v) : sel.concat(v); }
+      jaw[q.key] = sel.join(', ');
+    } else jaw[q.key] = jaw[q.key] === v ? '' : v;
+    const cur = q.tipe === 'multi' ? jaw[q.key].split(', ') : [jaw[q.key]];
+    b.closest('.opts').querySelectorAll('.opt').forEach(x => x.classList.toggle('on', cur.includes(x.dataset.v)));
+  });
+  w.addEventListener('input', e => { if (e.target.dataset.mq) jaw[e.target.dataset.mq] = e.target.value.trim(); });
+  w.querySelector('[data-simpan]').onclick = () => {
+    const out = {}; Q.forEach(q => { out[q.key] = jaw[q.key] || ''; });
+    kirimAdmin(w, 'ubahKondisi', { kode: d.kode, jawaban: out }, 'Simpan kondisi');
+  };
+}
+$('#detailBody').addEventListener('click', e => {
+  const k = e.target.closest('[data-koreksi]'); if (k) return formKoreksi(k.dataset.koreksi);
+  const h = e.target.closest('[data-hapusinsp]'); if (h) return formHapus(h.dataset.hapusinsp);
+  const p = e.target.closest('[data-pulihkan]');
+  if (p) {
+    const d = S.detailAktif, r = cariRiwayat(p.dataset.pulihkan);
+    const w = bukaModal(`<h3>Pulihkan pengukuran?</h3><p class="sub">${esc(r ? r.jenis + ' · ' + r.tanggal : '')} akan tampil dan dihitung lagi.</p>${olehHtml()}<div class="errors"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" data-tutup>Batal</button><button class="btn primary" data-simpan>Pulihkan</button></div>`);
+    w.querySelector('[data-simpan]').onclick = () => kirimAdmin(w, 'koreksiInspeksi', { kode: d.kode, kunci: p.dataset.pulihkan, aksi: 'PULIHKAN' }, 'Pulihkan');
+    return;
+  }
+  if (e.target.closest('#btnUbahKondisi')) formKondisi();
+});
 
 /* =====================================================
    PENCARIAN + SARAN OTOMATIS
@@ -1731,6 +2007,9 @@ $('#qText').addEventListener('input', () => { clearTimeout(renderQR._t); renderQ
 const FORM_FASA = ['R', 'S', 'T', 'N'];
 const FASA_COLOR = { R: 'var(--ph-r)', S: 'var(--ph-s)', T: 'var(--ph-t)', N: 'var(--ph-n)' };
 const FOTO_WAJIB = CFG.FOTO_WAJIB || { j1: true, v: true, fotoFull: true, fotoPhbtr: true };
+/* Jurusan pertama yang ada (kiri/tengah/kanan). Foto wajib berlaku untuk jurusan ini. */
+function jurUtama() { const i = FM.j.findIndex(Boolean); return i < 0 ? 0 : i; }
+function fotoAda(k) { const f = FM.foto[k] || {}; return !!(f.id || f.local); }
 let FM = null;   // state form
 
 function draftKey(kode) { return 'draft_inspeksi_' + norm(kode); }
@@ -1765,7 +2044,10 @@ async function showInput(kode) {
   let d;
   try { d = await fetchDetail(kode); }
   catch (err) {
-    if (!/tidak ditemukan/i.test(err.message)) { body.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; return; }
+    const itL = S.byCode[norm(kode)];
+    if (!/tidak ditemukan/i.test(err.message) && itL) { d = Object.assign({}, itL, { kondisi: null, aset: {}, offline: true }); }
+    else if (!/tidak ditemukan/i.test(err.message)) { body.innerHTML = `<div class="card empty">${esc(err.message)}${navigator.onLine ? '' : '<br><br>HP sedang offline. Buka daftar gardu sekali saat online agar form bisa dipakai tanpa sinyal.'}</div>`; return; }
+    else {
     const kb = formatKode(kode);
     const mirip = S.items.filter(x => norm(x.kode).indexOf(norm(kb).replace(/\d+$/, '')) === 0 && Math.abs((parseInt(norm(x.kode).replace(/\D/g, ''), 10) || 0) - (parseInt(norm(kb).replace(/\D/g, ''), 10) || 0)) <= 2).slice(0, 5);
     const dr = localStorage.getItem(draftKey(kb));
@@ -1780,6 +2062,7 @@ async function showInput(kode) {
       S.baruOk = norm(kb);
     }
     d = { kode: kb, baru: true, namaGardu: kb, penyulang: '-', alamat: '-', merk: '-', kapasitasKva: null, kondisi: null, aset: {} };
+    }
   }
 
   let draft = null;
@@ -1797,8 +2080,64 @@ async function showInput(kode) {
   FM.gardu = d;
   FM.baru = !!d.baru;
   renderForm(!!draft);
-  if (!FM.lat && navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { FM.lat = +p.coords.latitude.toFixed(7); FM.lng = +p.coords.longitude.toFixed(7); const g = $('#fGps'); if (g) g.textContent = FM.lat + ', ' + FM.lng; saveDraft(); }, () => {}, { enableHighAccuracy: true, timeout: 15000 });
+  mulaiGps();
 }
+
+/* ---------- GPS: status terkunci + koordinat otomatis ---------- */
+const GPS_KUNCI_M = 30;   // akurasi <= 30 m dianggap terkunci
+let gpsWatch = null, gpsState = { st: 'cari', acc: null, msg: '' };
+function mulaiGps() {
+  stopGps();
+  if (!FM) return;
+  if (!navigator.geolocation) { gpsState = { st: 'mati', msg: 'HP tidak mendukung GPS' }; return tampilGps(); }
+  gpsState = { st: 'cari', acc: null };
+  tampilGps();
+  gpsWatch = navigator.geolocation.watchPosition(p => {
+    if (!FM) return stopGps();
+    const acc = Math.round(p.coords.accuracy);
+    gpsState = { st: acc <= GPS_KUNCI_M ? 'kunci' : 'lemah', acc };
+    if (!FM.gpsManual && (FM.gpsAcc == null || acc <= FM.gpsAcc + 5 || Date.now() - (FM.gpsT || 0) > 120000)) {
+      FM.lat = +p.coords.latitude.toFixed(7); FM.lng = +p.coords.longitude.toFixed(7); FM.gpsAcc = acc; FM.gpsT = Date.now(); saveDraft();
+    }
+    tampilGps();
+  }, err => {
+    gpsState = { st: 'mati', msg: err.code === 1 ? 'Izin lokasi ditolak. Aktifkan izin lokasi untuk browser ini.' : err.code === 3 ? 'GPS belum dapat sinyal. Coba di tempat terbuka.' : 'Lokasi tidak tersedia. Nyalakan GPS HP.' };
+    tampilGps();
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+}
+function stopGps() { if (gpsWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
+function gpsHtml() {
+  const g = gpsState, man = FM && FM.gpsManual;
+  const pill = man ? ['warn', 'Diisi manual'] : g.st === 'kunci' ? ['ok', 'GPS terkunci'] : g.st === 'lemah' ? ['warn', 'GPS belum terkunci'] : g.st === 'mati' ? ['bad', 'GPS tidak aktif'] : ['warn', 'Mencari sinyal GPS…'];
+  const info = man ? 'Koordinat diketik manual. Akan dicatat di catatan inspeksi.' : g.st === 'kunci' ? 'Akurasi ±' + g.acc + ' m. Koordinat terisi otomatis.' : g.st === 'lemah' ? 'Akurasi ±' + g.acc + ' m. Tunggu sampai di bawah ' + GPS_KUNCI_M + ' m (tetap di dekat gardu, tempat terbuka).' : g.st === 'mati' ? esc(g.msg || '') : 'Tunggu beberapa detik…';
+  return `<div class="gps-head"><span class="gps-pill gps-${pill[0]}"><i></i>${pill[1]}</span><small class="muted">${info}</small></div>
+    <div class="row2" style="margin-top:8px">
+      <div class="field" style="margin:0"><label>Latitude</label><input id="fLat" inputmode="decimal" value="${FM && FM.lat != null ? esc(FM.lat) : ''}" ${man ? '' : 'readonly'} placeholder="${man ? 'contoh 1.2894' : 'otomatis dari GPS'}"></div>
+      <div class="field" style="margin:0"><label>Longitude</label><input id="fLng" inputmode="decimal" value="${FM && FM.lng != null ? esc(FM.lng) : ''}" ${man ? '' : 'readonly'} placeholder="${man ? 'contoh 97.6143' : 'otomatis dari GPS'}"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${man ? '<button type="button" class="btn" id="fGpsAuto" style="height:32px">Pakai GPS lagi</button>' : '<button type="button" class="btn" id="fGpsManual" style="height:32px">Ubah koordinat manual</button>'}
+      ${FM && FM.lat != null ? `<a class="btn" style="height:32px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(FM.lat + ',' + FM.lng)}">Cek di peta</a>` : ''}</div>`;
+}
+function tampilGps() {
+  const b = $('#fGpsBox'); if (!b) return;
+  const a = document.activeElement;
+  if (a && (a.id === 'fLat' || a.id === 'fLng') && FM && FM.gpsManual) return;   // jangan ganggu saat mengetik
+  b.innerHTML = gpsHtml();
+}
+document.addEventListener('click', async e => {
+  if (e.target.id === 'fGpsManual') {
+    const ya = await tanya('Ubah koordinat manual?', 'Koordinat dari GPS HP biasanya paling tepat. Mengetik sendiri berisiko <b>titik gardu salah di peta</b> dan menyulitkan petugas lain mencarinya.<br><br>Ubah hanya bila GPS tidak bisa terkunci atau Anda yakin koordinatnya benar. Perubahan ini dicatat.', 'Saya mengerti, ubah');
+    if (!ya || !FM) return;
+    FM.gpsManual = true; saveDraft(); tampilGps(); const i = $('#fLat'); if (i) i.focus();
+  } else if (e.target.id === 'fGpsAuto' && FM) {
+    FM.gpsManual = false; FM.gpsAcc = null; saveDraft(); mulaiGps();
+  }
+});
+document.addEventListener('input', e => {
+  if (!FM || !FM.gpsManual || (e.target.id !== 'fLat' && e.target.id !== 'fLng')) return;
+  const v = parseFloat(String(e.target.value).replace(',', '.'));
+  FM[e.target.id === 'fLat' ? 'lat' : 'lng'] = isFinite(v) ? v : null; saveDraft();
+});
 
 function cellHtml(key, label, color, wajibFoto, value) {
   const f = FM.foto[key] || {};
@@ -1819,11 +2158,11 @@ function renderForm(fromDraft) {
   const d = FM.gardu, Q = S.pertanyaan || [];
   const jaw0 = (d.kondisi && d.kondisi.jawaban) || {};
   const jurNames = ['Jurusan 1 · kiri', 'Jurusan 2 · tengah', 'Jurusan 3 · kanan'];
+  const nJur = FM.j.filter(Boolean).length, jU = jurUtama();
   const jurBlock = ji => `
-    <div class="jur-head"><b>${jurNames[ji]} ${ji === 0 ? '<span class="muted" style="font-weight:400">(wajib)</span>' : ''}</b>
-      ${ji > 0 ? `<button type="button" class="btn" data-rmjur="${ji}" style="height:30px">Hapus</button>` : ''}</div>
-    <div class="meas">${FORM_FASA.map((f, fi) => cellHtml('j' + (ji + 1) + f.toLowerCase(), f, FASA_COLOR[f], ji === 0 && FOTO_WAJIB.j1, FM.j[ji][fi])).join('')}</div>`;
-  const nextJur = FM.j[1] ? (FM.j[2] ? -1 : 2) : 1;
+    <div class="jur-head"><b>${jurNames[ji]}</b>
+      ${nJur > 1 ? `<button type="button" class="btn" data-rmjur="${ji}" style="height:30px">Hapus</button>` : '<span class="muted" style="font-size:12px">minimal 1 jurusan</span>'}</div>
+    <div class="meas">${FORM_FASA.map((f, fi) => cellHtml('j' + (ji + 1) + f.toLowerCase(), f, FASA_COLOR[f], ji === jU && FOTO_WAJIB.j1, FM.j[ji][fi])).join('')}</div>`;
   const grup = [...new Set(Q.filter(q => q.grup !== 'aset').map(q => q.grup))];
   const qHtml = q => {
     const cur = FM.jawaban[q.key] || '';
@@ -1846,16 +2185,15 @@ function renderForm(fromDraft) {
         <div class="field"><label>Tanggal & jam ukur</label><input type="datetime-local" id="fWaktu" value="${esc(FM.waktu)}"></div>
         <div class="field"><label>Petugas *</label><input id="fPetugas" list="dlPetugas" value="${esc(FM.petugas)}" placeholder="Nama petugas"><datalist id="dlPetugas"><option>Laoli & Lase</option><option>Lainnya</option></datalist></div>
       </div>
-      <div class="muted" style="font-size:12px">WBP otomatis bila jam 18:00–22:00. Lokasi HP: <span id="fGps">${FM.lat ? FM.lat + ', ' + FM.lng : 'mencari…'}</span></div>
+      <div class="muted" style="font-size:12px">WBP otomatis bila jam 18:00–22:00.</div>
+      <div class="gps-box" id="fGpsBox">${gpsHtml()}</div>
     </div>
 
     <div class="card">
       <h3>Pengukuran arus (A)</h3>
       <p class="sub">Tekan <b>Foto</b> pada layar tang ampere, angka akan terisi otomatis${S.config && S.config.ocr ? '' : ' (baca angka belum aktif, ketik angkanya)'}. Periksa lalu perbaiki bila keliru.</p>
-      ${jurBlock(0)}
-      ${FM.j[1] ? jurBlock(1) : ''}
-      ${FM.j[2] ? jurBlock(2) : ''}
-      ${nextJur > 0 ? `<button type="button" class="add-jur" id="fAddJur">+ Tambah ${jurNames[nextJur]}</button>` : ''}
+      ${[0, 1, 2].map(ji => FM.j[ji] ? jurBlock(ji) : '').join('')}
+      ${[0, 1, 2].filter(ji => !FM.j[ji]).map(ji => `<button type="button" class="add-jur" data-addjur="${ji}">+ Tambah ${jurNames[ji]}</button>`).join('')}
     </div>
 
     <div class="card">
@@ -1988,7 +2326,7 @@ async function handlePhoto(key, file) {
     } else if (isMeas && res.ocr && res.ocr.info === 'ok') f.status = 'angka tidak terbaca, ketik manual';
     delete f.local;
   } catch (err) {
-    f.status = 'gagal unggah, tekan foto lagi';
+    f.status = f.local ? (err.jaringan ? 'tersimpan di HP, dikirim saat online' : 'gagal unggah: ' + err.message + ' (dikirim ulang saat simpan)') : 'gagal memproses foto, ulangi';
   }
   saveDraft();
   const keepOcr = f.ocr;
@@ -2000,7 +2338,7 @@ function refreshCell(key) {
   const el = document.querySelector(`[data-cell="${key}"]`);
   if (!el) return;
   let m = key.match(/^j(\d)([rstn])$/);
-  if (m) { const f = m[2].toUpperCase(); el.outerHTML = cellHtml(key, f, FASA_COLOR[f], m[1] === '1' && FOTO_WAJIB.j1, FM.j[+m[1] - 1][FORM_FASA.indexOf(f)]); return; }
+  if (m) { const f = m[2].toUpperCase(); if (!FM.j[+m[1] - 1]) return; el.outerHTML = cellHtml(key, f, FASA_COLOR[f], +m[1] - 1 === jurUtama() && FOTO_WAJIB.j1, FM.j[+m[1] - 1][FORM_FASA.indexOf(f)]); return; }
   m = key.match(/^v(rn|sn|tn)$/);
   if (m) { const i = ['rn', 'sn', 'tn'].indexOf(m[1]); el.outerHTML = cellHtml(key, m[1].toUpperCase().replace('N', '-N'), FASA_COLOR['RST'[i]], FOTO_WAJIB.v, FM.v[i]); return; }
   const f = FM.foto[key] || {}, has = f.url || f.local, cam = el.querySelector('.cam');
@@ -2039,9 +2377,15 @@ $('#inputBody').addEventListener('click', e => {
     wrap.classList.remove('err');
     saveDraft(); return;
   }
-  if (e.target.id === 'fAddJur') { const i = FM.j[1] ? 2 : 1; FM.j[i] = [null, null, null, null]; renderForm(false); return; }
+  const addj = e.target.closest('[data-addjur]');
+  if (addj) { FM.j[+addj.dataset.addjur] = [null, null, null, null]; renderForm(false); saveDraft(); return; }
   const rm = e.target.closest('[data-rmjur]');
-  if (rm) { const i = +rm.dataset.rmjur; if (i === 1 && FM.j[2]) { FM.j[1] = FM.j[2]; FM.j[2] = null; } else FM.j[i] = null; renderForm(false); updateHasil(); saveDraft(); return; }
+  if (rm) {
+    const i = +rm.dataset.rmjur;
+    if (FM.j.filter(Boolean).length <= 1) return toast('Minimal satu jurusan');
+    if (FM.j[i].some(x => x != null)) { tanya('Hapus ' + ['jurusan kiri', 'jurusan tengah', 'jurusan kanan'][i] + '?', 'Angka dan foto jurusan ini ikut terhapus dari isian.', 'Hapus').then(ya => { if (ya) hapusJur(i); }); return; }
+    hapusJur(i); return;
+  }
   if (e.target.id === 'fSemuaNormal') {
     (S.pertanyaan || []).filter(q => q.grup !== 'aset' && q.tipe !== 'angka').forEach(q => { FM.jawaban[q.key] = q.opsi[0]; });
     renderForm(false); saveDraft();
@@ -2066,11 +2410,21 @@ function validasi() {
   if (!FM.petugas.trim()) err.push('Nama petugas belum diisi.');
   if (FM.baru) [['penyulang', 'Penyulang'], ['daya', 'Daya trafo (kVA)'], ['alamat', 'Alamat']].forEach(([k, l]) => {
     if (!String(FM.aset[k] || '').trim() || (k === 'daya' && !readNum(FM.aset[k]))) { err.push(l + ' gardu baru belum diisi.'); mark(`[data-asetf="${k}"]`); const b = $('#fAsetBox'); if (b) b.open = true; } });
-  FORM_FASA.forEach((f, i) => { const k = 'j1' + f.toLowerCase(); if (FM.j[0][i] == null) { err.push('Jurusan 1 fasa ' + f + ' belum diisi.'); mark(`[data-cell="${k}"]`); } if (FOTO_WAJIB.j1 && !(FM.foto[k] || {}).id) { err.push('Foto jurusan 1 fasa ' + f + ' belum ada / belum terunggah.'); mark(`[data-cell="${k}"]`); } });
-  [1, 2].forEach(ji => { if (FM.j[ji] && FM.j[ji].slice(0, 3).some(x => x == null)) err.push('Jurusan ' + (ji + 1) + ' belum lengkap (atau hapus jurusan itu).'); });
-  ['rn', 'sn', 'tn'].forEach((k, i) => { if (FM.v[i] == null) { err.push('Tegangan ' + k.toUpperCase() + ' belum diisi.'); mark(`[data-cell="v${k}"]`); } if (FOTO_WAJIB.v && !(FM.foto['v' + k] || {}).id) { err.push('Foto tegangan ' + k.toUpperCase() + ' belum ada.'); mark(`[data-cell="v${k}"]`); } });
-  ['fotoFull', 'fotoPhbtr'].forEach(k => { if (FOTO_WAJIB[k] && !(FM.foto[k] || {}).id) { err.push((k === 'fotoFull' ? 'Foto gardu penuh' : 'Foto dalam PHBTR') + ' belum ada.'); mark(`[data-cell="${k}"]`); } });
+  const jN = ['kiri', 'tengah', 'kanan'], jU = jurUtama();
+  if (!FM.j.some(Boolean)) err.push('Isi minimal satu jurusan.');
+  FM.j.forEach((row, ji) => {
+    if (!row) return;
+    FORM_FASA.forEach((f, i) => {
+      const k = 'j' + (ji + 1) + f.toLowerCase();
+      if (row[i] == null && (ji === jU || i < 3)) { err.push('Jurusan ' + jN[ji] + ' fasa ' + f + ' belum diisi (atau hapus jurusan itu).'); mark(`[data-cell="${k}"]`); }
+      if (ji === jU && FOTO_WAJIB.j1 && !fotoAda(k)) { err.push('Foto jurusan ' + jN[ji] + ' fasa ' + f + ' belum ada.'); mark(`[data-cell="${k}"]`); }
+    });
+  });
+  ['rn', 'sn', 'tn'].forEach((k, i) => { if (FM.v[i] == null) { err.push('Tegangan ' + k.toUpperCase() + ' belum diisi.'); mark(`[data-cell="v${k}"]`); } if (FOTO_WAJIB.v && !fotoAda('v' + k)) { err.push('Foto tegangan ' + k.toUpperCase() + ' belum ada.'); mark(`[data-cell="v${k}"]`); } });
+  ['fotoFull', 'fotoPhbtr'].forEach(k => { if (FOTO_WAJIB[k] && !fotoAda(k)) { err.push((k === 'fotoFull' ? 'Foto gardu penuh' : 'Foto dalam PHBTR') + ' belum ada.'); mark(`[data-cell="${k}"]`); } });
   (S.pertanyaan || []).filter(q => q.wajib && !FM.jawaban[q.key]).forEach(q => { err.push(q.label + ' belum dipilih.'); mark(`[data-q="${q.key}"]`); });
+  if (FM.lat == null || FM.lng == null) { if (FM.baru || FM.gpsManual) { err.push('Koordinat belum ada. Tunggu GPS terkunci atau isi manual.'); mark('#fGpsBox'); } }
+  else if (FM.lat < -1 || FM.lat > 3 || FM.lng < 96 || FM.lng > 99) { err.push('Koordinat ' + FM.lat + ', ' + FM.lng + ' di luar wilayah Nias. Periksa lagi.'); mark('#fGpsBox'); }
   if (Object.values(FM.foto).some(f => f.status && /mengunggah|memproses/.test(f.status))) err.push('Tunggu, masih ada foto yang sedang diunggah.');
   return err;
 }
@@ -2082,32 +2436,119 @@ async function simpanForm() {
   box.classList.remove('show');
   const btn = $('#btnSimpan'); btn.disabled = true; btn.textContent = 'Menyimpan…';
   localStorage.setItem('petugas', FM.petugas);
-  const fotoIds = Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => f.id).map(([k, f]) => [k, f.id]));
-  try {
-    const r = await apiPost('simpanInspeksi', { data: {
+  FM.idKirim = FM.idKirim || ('k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+  const item = {
+    id: FM.idKirim, kode: FM.kode, t: Date.now(),
+    fotoIds: Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => f.id).map(([k, f]) => [k, f.id])),
+    fotoLocal: Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => !f.id && f.local).map(([k, f]) => [k, f.local])),
+    data: {
       kode: FM.kode, baru: !!FM.baru, waktu: new Date(FM.waktu).toISOString(), petugas: FM.petugas, jurusan: FM.j, tegangan: FM.v,
-      foto: fotoIds, jawaban: FM.jawaban, catatan: FM.catatan, lat: FM.lat, lng: FM.lng,
-      alamat: FM.aset.alamat, merk: FM.aset.merk, tap: FM.aset.tap, daya: FM.aset.daya, penyulang: FM.aset.penyulang, kepemilikan: FM.aset.kepemilikan
-    } });
-    localStorage.removeItem(draftKey(FM.kode));
-    delete S.detailCache[norm(FM.kode)]; S.baruOk = null;
+      jawaban: FM.jawaban, catatan: FM.catatan, lat: FM.lat, lng: FM.lng, gpsManual: !!FM.gpsManual, gpsAkurasi: FM.gpsAcc || null,
+      alamat: FM.aset.alamat, merk: FM.aset.merk, tap: FM.aset.tap, daya: FM.aset.daya, penyulang: FM.aset.penyulang, kepemilikan: FM.aset.kepemilikan, idKirim: FM.idKirim
+    }
+  };
+  const kodeF = FM.kode;
+  const selesai = html => { localStorage.removeItem(draftKey(kodeF)); delete S.detailCache[norm(kodeF)]; S.baruOk = null; FM = null; stopGps(); $('#stickySave').classList.remove('show'); $('#inputBody').innerHTML = html; window.scrollTo(0, 0); };
+  try {
+    if (!navigator.onLine) throw Object.assign(new Error('Tidak ada sinyal internet'), { jaringan: true });
+    const r = await kirimItem(item, btn);
     const h = r.hasil;
-    $('#stickySave').classList.remove('show');
-    $('#inputBody').innerHTML = `<div class="form-wrap"><div class="card" style="text-align:center">
+    selesai(`<div class="form-wrap"><div class="card" style="text-align:center">
       <div style="font-size:42px">✓</div><h3>Inspeksi ${esc(r.kode)} tersimpan (${r.jenis})</h3>
       <p class="sub">Beban ${fmt(h.kva, 1)} kVA · ${h.persen == null ? '–' : fmt(h.persen, 1) + '%'} · unbalance ${fmt(h.unbalance, 1)}%</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <a class="btn primary no-petugas" href="#/gardu/${encodeURIComponent(r.kode)}">Lihat gardu</a>
         <a class="btn" href="#/input">Inspeksi gardu lain</a>
         <a class="btn no-petugas" href="#/jadwal">Jadwal</a>
-      </div></div></div>`;
-    FM = null;
+      </div></div></div>`);
     loadList(true);
   } catch (err2) {
-    box.innerHTML = '<b>Gagal menyimpan:</b> ' + esc(err2.message) + '<br>Isian tetap tersimpan di HP ini, coba lagi saat sinyal bagus.';
-    box.classList.add('show');
+    if (err2.jaringan) {
+      try { await ANTRI.put(item); }
+      catch (e) { box.innerHTML = '<b>Gagal menyimpan di HP:</b> ' + esc(e.message || e) + '<br>Isian tetap ada di form ini. Coba lagi saat ada sinyal.'; box.classList.add('show'); return; }
+      selesai(`<div class="form-wrap"><div class="card" style="text-align:center">
+        <div style="font-size:42px">📤</div><h3>Inspeksi ${esc(kodeF)} disimpan di HP</h3>
+        <p class="sub">HP sedang tidak terhubung internet. Data <b>akan dikirim otomatis</b> begitu HP kembali online. Jangan hapus data browser sebelum terkirim.</p>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <button class="btn primary" type="button" data-kirimantri="1">Coba kirim sekarang</button>
+          <a class="btn" href="#/input">Inspeksi gardu lain</a>
+        </div></div></div>`);
+      cekAntrian();
+    } else {
+      box.innerHTML = '<b>Gagal menyimpan:</b> ' + esc(err2.message) + '<br>Isian tetap tersimpan di HP ini.';
+      box.classList.add('show');
+    }
   } finally { btn.disabled = false; btn.textContent = 'Simpan inspeksi'; }
 }
+
+/* =====================================================
+   ANTREAN OFFLINE (IndexedDB): inspeksi yang belum terkirim
+   ===================================================== */
+const ANTRI = {
+  _db: null,
+  open() { return this._db || (this._db = new Promise((ok, no) => { const r = indexedDB.open('datagardu', 1); r.onupgradeneeded = () => r.result.createObjectStore('antrian', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('antrian', mode); const q = fn(t.objectStore('antrian')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); },
+  put(it) { return this.tx('readwrite', st => st.put(it)); },
+  del(id) { return this.tx('readwrite', st => st.delete(id)); },
+  all() { return this.tx('readonly', st => st.getAll()).then(x => (x || []).sort((a, b) => a.t - b.t)); }
+};
+/* Kirim satu inspeksi: unggah foto yang tertunda dulu, lalu simpan. */
+async function kirimItem(item, btn) {
+  const keys = Object.keys(item.fotoLocal || {});
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (btn) btn.textContent = 'Mengunggah foto ' + (i + 1) + '/' + keys.length + '…';
+    const res = await apiPost('uploadFoto', { data: item.fotoLocal[k].split(',')[1], mime: 'image/jpeg', nama: item.kode + '_' + k + '_' + item.t, field: k, ocr: false });
+    item.fotoIds[k] = res.fileId; delete item.fotoLocal[k];
+    if (FM && FM.idKirim === item.id && FM.foto[k]) { FM.foto[k].id = res.fileId; FM.foto[k].url = res.url; }
+    try { if (await ANTRI.all().then(a => a.some(x => x.id === item.id))) await ANTRI.put(item); } catch (e) {}
+  }
+  if (btn) btn.textContent = 'Menyimpan…';
+  return apiPost('simpanInspeksi', { data: Object.assign({}, item.data, { foto: item.fotoIds }) });
+}
+let antriJalan = false;
+async function prosesAntrian(paksa) {
+  if (antriJalan) return;
+  if (!sesiValid() && !DEMO) return cekAntrian();
+  let list; try { list = await ANTRI.all(); } catch (e) { return; }
+  if (!list.length) return cekAntrian();
+  if (!navigator.onLine && !paksa) return cekAntrian();
+  antriJalan = true; cekAntrian();
+  let ok = 0, putus = false;
+  try {
+    for (const it of list) {
+      try { await kirimItem(it); await ANTRI.del(it.id); ok++; delete S.detailCache[norm(it.kode)]; }
+      catch (e) {
+        if (e.jaringan) { putus = true; break; }
+        it.gagal = e.message; await ANTRI.put(it);
+      }
+    }
+  } finally { antriJalan = false; }
+  if (ok) { toast(ok + ' inspeksi tertunda berhasil dikirim'); loadList(true); }
+  else if (paksa) toast(putus ? 'Masih belum ada sinyal. Data aman di HP, dikirim otomatis nanti.' : 'Belum terkirim, lihat keterangan.');
+  cekAntrian();
+}
+async function cekAntrian() {
+  const bar = $('#antriBar'); if (!bar) return;
+  let list = []; try { list = await ANTRI.all(); } catch (e) {}
+  if (!list.length) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
+  const gagal = list.filter(x => x.gagal);
+  bar.innerHTML = `<span>📤 <b>${list.length} inspeksi belum terkirim</b> (${list.map(x => esc(x.kode)).join(', ')}). ${antriJalan ? 'Mengirim…' : navigator.onLine ? 'Akan dicoba lagi otomatis.' : 'Menunggu sinyal internet.'}
+    ${gagal.length ? `<br><small>Ditolak server: ${gagal.map(x => esc(x.kode + ': ' + x.gagal)).join('; ')}</small>` : ''}</span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" type="button" data-kirimantri="1" ${antriJalan ? 'disabled' : ''} style="height:32px">Kirim sekarang</button>
+    ${gagal.length ? `<button class="btn" type="button" data-hapusantri="1" style="height:32px">Hapus yang ditolak</button>` : ''}</span>`;
+  bar.classList.add('show');
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-kirimantri]')) prosesAntrian(true);
+  if (e.target.closest('[data-hapusantri]')) {
+    if (!await tanya('Hapus inspeksi yang ditolak?', 'Inspeksi yang ditolak server akan dihapus dari HP ini dan tidak bisa dikirim lagi.', 'Hapus')) return;
+    (await ANTRI.all()).filter(x => x.gagal).forEach(x => ANTRI.del(x.id)); setTimeout(cekAntrian, 300);
+  }
+});
+window.addEventListener('online', () => setTimeout(() => prosesAntrian(), 1500));
+window.addEventListener('offline', cekAntrian);
+setInterval(() => { if (navigator.onLine) prosesAntrian(); }, 60000);
 
 /* =====================================================
    ROUTER
@@ -2116,12 +2557,12 @@ function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
   const view = ['dashboard', 'peta', 'daftar', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
-  if (view !== 'input') $('#stickySave').classList.remove('show');
+  if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   document.title = 'Data Gardu · PLN ULP Gunung Sitoli';
   hideTip();
-  if (view === 'peta') { const tryMap = () => window.L ? renderMap() : setTimeout(tryMap, 200); tryMap(); }
+  if (view === 'peta') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; if (k) S.mapFokus = k; const tryMap = () => window.L && (S.items.length || !k) ? (renderMap(), k && setTimeout(() => sorotPeta(k), 150)) : setTimeout(tryMap, 200); tryMap(); }
   if (view === 'daftar') renderTable();
   if (view === 'gardu') showDetail(parts[1] ? decodeURIComponent(parts[1]) : (S.lastKode || ''));
   if (view === 'gardu' && parts[1]) S.lastKode = decodeURIComponent(parts[1]);
@@ -2160,20 +2601,20 @@ const Demo = (() => {
     { key: 'kabel', label: 'Jenis kabel TM', tipe: 'pilih', grup: 'aset', opsi: ['AAACS', 'AAAC', 'MVTIC'] },
     { key: 'mimir', label: 'Kebocoran minyak (mimir)', tipe: 'pilih', grup: 'Trafo', wajib: true, opsi: ['TIDAK ADA', 'ADA (MEREMBES)', 'ADA (MENETES)'] },
     { key: 'dengung', label: 'Bunyi dengung', tipe: 'pilih', grup: 'Trafo', wajib: true, opsi: ['TIDAK ADA', 'ADA (SEDANG)', 'ADA (BISING)'] },
-    { key: 'skunPrimer', label: 'Skun bushing primer', tipe: 'pilih', grup: 'Trafo', wajib: true, opsi: ['ADA', 'TIDAK ADA'] },
-    { key: 'skunSekunder', label: 'Skun bushing sekunder', tipe: 'pilih', grup: 'Trafo', wajib: true, opsi: ['ADA', 'TIDAK ADA'] },
-    { key: 'fco', label: 'Kondisi FCO', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TIDAK BAIK'] },
-    { key: 'arrester', label: 'Kondisi fisik arrester', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['ADA TERPASANG', 'ADA TIDAK TERPASANG', 'TIDAK ADA'] },
-    { key: 'jumperArrester', label: 'Jumperan arrester ke tanah', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['ADA', 'TIDAK ADA'] },
-    { key: 'groundTrafo', label: 'Grounding trafo', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['ADA', 'TIDAK ADA'] },
-    { key: 'groundPhbtr', label: 'Grounding PHBTR', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['ADA', 'TIDAK ADA'] },
+    { key: 'skunPrimer', label: 'Skun bushing primer', tipe: 'pilih', grup: 'Trafo', wajib: true, opsi: ['ADA', 'ADA TIDAK LENGKAP', 'TIDAK ADA'] },
+    { key: 'skunSekunder', label: 'Skun bushing sekunder', tipe: 'pilih', grup: 'Trafo', wajib: true, opsi: ['ADA', 'ADA TIDAK LENGKAP', 'TIDAK ADA'] },
+    { key: 'fco', label: 'Kondisi FCO', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'SEBAGIAN JUMPER', 'SEMUA JUMPER', 'SEBAGIAN PUTUS', 'SEMUA PUTUS'] },
+    { key: 'arrester', label: 'Kondisi Lightning Arrester (LA)', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TIDAK TERHUBUNG SEBAGIAN', 'TIDAK TERHUBUNG SEMUA', 'RUSAK SEBAGIAN', 'RUSAK SEMUA', 'TIDAK ADA'] },
+    { key: 'jumperArrester', label: 'Kondisi Grounding Lightning Arrester (LA)', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TERPUTUS', 'TIDAK ADA'] },
+    { key: 'groundTrafo', label: 'Kondisi Grounding Trafo', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TERPUTUS', 'TIDAK ADA'] },
+    { key: 'groundPhbtr', label: 'Kondisi Grounding LVC/PHBTR', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TERPUTUS', 'TIDAK ADA'] },
     { key: 'rGroundTrafo', label: 'Tahanan grounding trafo (Ω)', tipe: 'angka', grup: 'Proteksi & grounding', info: 'Isi hanya jika diukur dengan earth tester' },
     { key: 'rGroundPhbtr', label: 'Tahanan grounding PHBTR (Ω)', tipe: 'angka', grup: 'Proteksi & grounding', info: 'Isi hanya jika diukur dengan earth tester' },
     { key: 'rGroundArrester', label: 'Tahanan grounding arrester (Ω)', tipe: 'angka', grup: 'Proteksi & grounding', info: 'Isi hanya jika diukur dengan earth tester' },
     { key: 'skunPhbtr', label: 'Skun dalam PHBTR', tipe: 'pilih', grup: 'PHBTR & LVC', wajib: true, opsi: ['LENGKAP', 'ADA TIDAK LENGKAP', 'JUMPER MANUAL'] },
-    { key: 'kondisiPhbtr', label: 'Kondisi dalam PHBTR', tipe: 'multi', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'KOTOR', 'TIDAK BERSIH', 'NT FUSE JUMPER', 'ANTIFUSE JUMPER', 'KABEL TERBAKAR RINGAN', 'KABEL TERBAKAR MELELEH'] },
+    { key: 'kondisiPhbtr', label: 'Kondisi dalam PHBTR', tipe: 'multi', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'KOTOR', 'TIDAK BERSIH', 'NT-FUSE JUMPER', 'KABEL TERBAKAR RINGAN', 'KABEL TERBAKAR MELELEH'] },
     { key: 'kondisiLvc', label: 'Kondisi LVC gardu', tipe: 'multi', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'PINTU LEPAS', 'KEROPOS', 'KONSTRUKSI TIDAK KOKOH', 'DEKAT PERMUKAAN TANAH', 'RESIKO BANJIR'] },
-    { key: 'lampu', label: 'Lampu indikator PHBTR', tipe: 'pilih', grup: 'PHBTR & LVC', wajib: true, opsi: ['ADA', 'TIDAK ADA'] }
+    { key: 'lampu', label: 'Lampu indikator PHBTR', tipe: 'pilih', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'PUTUS SEBAGIAN', 'PUTUS SEMUA', 'TIDAK ADA'] }
   ];
   const cls = p => p == null ? 'nodata' : p > LIM.overload ? 'over' : p < LIM.underload ? 'under' : 'normal';
   const ket = p => ({ over: 'Over Load', under: 'Under Load', normal: 'Normal Load' })[cls(p)] || '-';
@@ -2183,7 +2624,7 @@ const Demo = (() => {
     const tot = [0, 0, 0, 0]; j.forEach(r => r && r.forEach((x, i) => tot[i] += x || 0));
     const sum = tot[0] + tot[1] + tot[2], avg = sum / 3, kva = sum * FK, p = kva / kva0 * 100, unb = avg ? (Math.max(...tot.slice(0, 3)) - avg) / avg * 100 : null;
     const ph = a => a ? { r: f1(a[0]), s: f1(a[1]), t: f1(a[2]), n: f1(a[3]) } : { r: '-', s: '-', t: '-', n: '-' };
-    return { jenis, ts, tanggal: fdate(ts), sumber: src || 'form', petugas: pick(['Laoli & Lase', 'Laoli & Lase', 'Lainnya']), foto: (src || 'form') === 'form' ? { j1r: 'demo', j1s: 'demo', j1t: 'demo', j1n: 'demo', fotoFull: 'demo', fotoPhbtr: 'demo' } : null,
+    return { jenis, ts, kunci: jenis + '|' + ts, tanggal: fdate(ts), sumber: src || 'form', petugas: pick(['Laoli & Lase', 'Laoli & Lase', 'Lainnya']), foto: (src || 'form') === 'form' ? { j1r: 'demo', j1s: 'demo', j1t: 'demo', j1n: 'demo', fotoFull: 'demo', fotoPhbtr: 'demo' } : null,
       kiri: ph(j[0]), tengah: ph(j[1]), kanan: ph(j[2]), total: ph(tot), voltage: { rn: f1(v[0]), sn: f1(v[1]), tn: f1(v[2]), ll: '-' },
       bebanKva: f1(kva), bebanPersen: f1(p) + '%', unbalance: f1(unb) + '%', keterangan: ket(p),
       num: { kiri: j[0], tengah: j[1], kanan: j[2], total: tot, volt: v.concat(null), bebanKva: Math.round(kva * 100) / 100, bebanPersen: Math.round(p * 100) / 100, unbalance: unb == null ? null : Math.round(unb * 100) / 100 } };
@@ -2192,14 +2633,14 @@ const Demo = (() => {
     const t = [], add = (pp, item) => t.push({ p: pp, item });
     if (/MENETES/.test(a.mimir)) add('P1', 'Mimir menetes'); else if (/MEREMBES/.test(a.mimir)) add('P2', 'Mimir merembes');
     if (/BISING/.test(a.dengung)) add('P2', 'Dengung bising'); else if (/^ADA/.test(a.dengung || '')) add('P3', 'Dengung');
-    if (a.fco === 'TIDAK BAIK') add('P1', 'FCO tidak baik');
+    if (a.fco === 'SEBAGIAN PUTUS') add('P1', 'FCO sebagian putus'); else if (a.fco === 'SEBAGIAN JUMPER') add('P2', 'FCO sebagian di-jumper');
     if (/MELELEH/.test(a.kondisiPhbtr)) add('P1', 'Kabel PHBTR meleleh'); else if (/TERBAKAR/.test(a.kondisiPhbtr)) add('P2', 'Kabel PHBTR terbakar');
-    if (/JUMPER/.test(a.kondisiPhbtr)) add('P3', 'Fuse PHBTR di-jumper');
-    if (a.arrester && a.arrester !== 'ADA TERPASANG') add('P2', 'Arrester tidak terpasang');
+    if (/JUMPER/.test(a.kondisiPhbtr)) add('P3', 'NT-fuse PHBTR di-jumper');
+    if (a.arrester === 'TIDAK ADA') add('P2', 'LA tidak ada'); else if (a.arrester === 'TIDAK TERHUBUNG SEBAGIAN') add('P3', 'LA tidak terhubung sebagian');
     if (a.groundTrafo === 'TIDAK ADA') add('P2', 'Grounding trafo tidak ada');
     if (a.skunPhbtr && a.skunPhbtr !== 'LENGKAP') add('P3', 'Skun PHBTR tidak lengkap');
     if (/KEROPOS|TIDAK KOKOH/.test(a.kondisiLvc)) add('P3', 'LVC keropos / tidak kokoh');
-    if (a.lampu === 'TIDAK ADA') add('P4', 'Lampu indikator tidak ada');
+    if (a.lampu === 'TIDAK ADA') add('P4', 'Lampu indikator tidak ada'); else if (a.lampu === 'PUTUS SEBAGIAN') add('P4', 'Lampu indikator putus sebagian');
     if (p != null) { if (p > 120) add('P0', 'Overload level 3'); else if (p > 110) add('P1', 'Overload level 2'); else if (p > 100) add('P2', 'Overload level 1'); else if (p > 90) add('P3', 'Beban waspada (>90%)'); }
     if (u != null) { if (u > 30) add('P0', 'Unbalance berat'); else if (u > 20) add('P1', 'Unbalance'); else if (u > 15) add('P2', 'Tidak seimbang'); else if (u > 10) add('P3', 'Unbalance waspada'); }
     return t;
@@ -2229,8 +2670,8 @@ const Demo = (() => {
     const both = [lw, wb].filter(Boolean), top = both.slice().sort((a, b) => b.num.bebanPersen - a.num.bebanPersen)[0];
     const jaw = { konstruksi: pick(['DOUBLE POLE', 'SINGLE POLE']), jumperTM: pick(['H TYPE', 'JOINT SLEEVE']), kabel: pick(['AAACS', 'AAAC']) };
     if (n) Object.assign(jaw, { mimir: rnd() < .06 ? 'ADA (MEREMBES)' : 'TIDAK ADA', dengung: rnd() < .05 ? 'ADA (SEDANG)' : 'TIDAK ADA', skunPrimer: 'ADA', skunSekunder: 'ADA',
-      fco: rnd() < .04 ? 'TIDAK BAIK' : 'BAIK', arrester: rnd() < .05 ? 'TIDAK ADA' : 'ADA TERPASANG', jumperArrester: 'ADA', groundTrafo: 'ADA', groundPhbtr: 'ADA',
-      skunPhbtr: rnd() < .15 ? 'JUMPER MANUAL' : 'LENGKAP', kondisiPhbtr: rnd() < .1 ? 'BAIK, NT FUSE JUMPER' : 'BAIK', kondisiLvc: rnd() < .06 ? 'KEROPOS' : 'BAIK', lampu: rnd() < .4 ? 'TIDAK ADA' : 'ADA' });
+      fco: rnd() < .04 ? 'SEBAGIAN PUTUS' : rnd() < .05 ? 'SEBAGIAN JUMPER' : 'BAIK', arrester: rnd() < .05 ? 'TIDAK ADA' : rnd() < .05 ? 'TIDAK TERHUBUNG SEBAGIAN' : 'BAIK', jumperArrester: 'BAIK', groundTrafo: 'BAIK', groundPhbtr: 'BAIK',
+      skunPhbtr: rnd() < .15 ? 'JUMPER MANUAL' : 'LENGKAP', kondisiPhbtr: rnd() < .1 ? 'NT-FUSE JUMPER' : 'BAIK', kondisiLvc: rnd() < .06 ? 'KEROPOS' : 'BAIK', lampu: rnd() < .3 ? 'TIDAK ADA' : rnd() < .1 ? 'PUTUS SEBAGIAN' : 'BAIK' });
     const pMax = top ? top.num.bebanPersen : null, uMax = both.length ? Math.max(...both.map(r => r.num.unbalance || 0)) : null;
     const tem = temuanDari(jaw, pMax, uMax);
     const it = {
@@ -2281,6 +2722,21 @@ const Demo = (() => {
         if (d) { ['alamat', 'penyulang', 'merk', 'pangkal'].forEach(k => { if (n[k] !== undefined) d[k] = n[k]; }); if (n.kapasitas) { d.kapasitasKva = +n.kapasitas; d.capacity = n.kapasitas; } if (n.latitude) { d.latitude = +n.latitude; d.longitude = +n.longitude; } }
         return ok({ success: true, diubah: Object.keys(n).length, message: Object.keys(n).length + ' isian diperbarui (demo).' });
       }
+      if (action === 'koreksiInspeksi') {
+        const b = body.data, d = detail[norm(b.kode)], r = d && d.riwayat.find(x => x.kunci === b.kunci);
+        if (!r) return ok({ success: false, message: 'Pengukuran tidak ditemukan (demo).' });
+        if (b.aksi === 'HAPUS') { r.dihapus = true; r.alasanHapus = b.alasan; }
+        else if (b.aksi === 'PULIHKAN') { r.dihapus = false; r.alasanHapus = ''; }
+        else { const u = b.data, n = insp(r.jenis, u.waktu ? new Date(u.waktu).getTime() : r.ts, u.jurusan, u.tegangan, d.kapasitasKva, r.sumber); Object.assign(r, n, { kunci: r.kunci, petugas: u.petugas, catatan: u.catatan, dikoreksi: true }); }
+        const akt = d.riwayat.filter(x => !x.dihapus);
+        d.lwbp = akt.filter(x => x.jenis === 'LWBP').pop() || { tanggal: '-', num: null }; d.wbp = akt.filter(x => x.jenis === 'WBP').pop() || { tanggal: '-', num: null }; d.jumlahInspeksi = akt.length;
+        return ok({ success: true, message: b.aksi === 'HAPUS' ? 'Pengukuran dihapus (demo).' : b.aksi === 'PULIHKAN' ? 'Pengukuran dipulihkan (demo).' : 'Pengukuran diperbarui (demo).' });
+      }
+      if (action === 'ubahKondisi') {
+        const d = detail[norm(body.data.kode)];
+        if (d) { Object.assign(d.kondisi.jawaban, body.data.jawaban); d.kondisi.sumber = 'koreksi'; d.kondisi.ts = Date.now(); d.kondisi.oleh = body.data.oleh; d.temuanDetail = temuanDari(d.kondisi.jawaban, d.bebanMaksPersen, d.unbalanceMaks); }
+        return ok({ success: true, message: 'Kondisi gardu diperbarui (demo).' });
+      }
       if (action === 'simpanInspeksi') {
         const d = body.data, tot = [0, 0, 0, 0]; d.jurusan.forEach(r => r && r.forEach((x, i) => tot[i] += x || 0));
         const sum = tot[0] + tot[1] + tot[2], kva = sum * FK, k = (detail[norm(d.kode)] || {}).kapasitasKva || +d.daya, avg = sum / 3;
@@ -2305,7 +2761,8 @@ const Demo = (() => {
   if (g && !location.hash) location.replace((MODE_P ? '#/input/' : '#/gardu/') + encodeURIComponent(g));
   applyMode();
   route();
-  loadList(false);
+  loadList(false).then(() => prosesAntrian()).catch(() => cekAntrian());
+  cekAntrian();
 })();
 </script>
 </body>
