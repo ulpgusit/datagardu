@@ -2058,8 +2058,7 @@ async function showInput(kode) {
   const body = $('#inputBody');
   if (!kode) {
     body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Input inspeksi gardu</h3><p class="sub">Ketik nomor gardu yang akan diukur. Gardu yang belum pernah diinspeksi bisa langsung didaftarkan.</p>
-      <div class="field"><label>Nomor gardu</label><input id="fKodeCari" list="dlGardu" placeholder="Contoh: GS 003" autocapitalize="characters" style="text-transform:uppercase"></div>
-      <datalist id="dlGardu">${S.items.slice(0, 3000).map(x => `<option value="${esc(x.kode)}">${esc(x.penyulang)}</option>`).join('')}</datalist>
+      <div class="field"><label>Nomor gardu</label><input id="fKodeCari" placeholder="Contoh: GS 003" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"></div>
       <button class="btn primary" id="fMulai" style="width:100%;justify-content:center;height:44px">Mulai inspeksi</button>
       <p class="muted" style="font-size:12px;margin-top:10px">Tips: scan QR label di gardu untuk langsung membuka form gardu itu.</p></div>
       <div class="card no-petugas"><h3>Link untuk petugas lapangan</h3>
@@ -2280,7 +2279,8 @@ function renderForm(fromDraft) {
   if ($('#fBuang')) $('#fBuang').onclick = e => { e.preventDefault(); localStorage.removeItem(draftKey(d.kode)); FM = null; showInput(d.kode); };
 }
 
-function formatKode(v) { return String(v || '').toUpperCase().replace(/\s+/g, ' ').trim().replace(/^([A-Z]+)\s*(\d)/, '$1 $2'); }
+/* hg40 / HG-40 / hg.040 -> HG 040 (angka dibuat 3 digit seperti kode yang sudah ada) */
+function formatKode(v) { return String(v || '').toUpperCase().replace(/[-._\/]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^([A-Z]+)\s*(\d)/, '$1 $2').replace(/^([A-Z]+) (\d{1,2})$/, (m, h, n) => h + ' ' + n.padStart(3, '0')); }
 function readNum(s) { if (s == null) return null; const t = String(s).trim().replace(/\s/g, ''); if (!t) return null; const n = parseFloat(t.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); return isFinite(n) ? n : null; }
 
 function hitungLokal() {
