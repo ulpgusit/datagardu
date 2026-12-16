@@ -353,7 +353,8 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .antri-bar { display: none; z-index: 900; background: #fff4d6; color: #5a3d00; border-bottom: 1px solid #f0d58a; padding: 8px 14px; font-size: 13px; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .antri-bar.show { display: flex; }
 .map-cari { position: relative; flex: 1 1 260px; min-width: 220px; }
-.map-cari input { width: 100%; }
+.map-cari input { width: 100%; padding-left: 38px !important; }
+.map-cari-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted, #6b7785); pointer-events: none; z-index: 1; }
 .map-sug { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 1200; max-height: 320px; overflow: auto; }
 .map-sug.show { display: block; }
 .map-sug .it { padding: 9px 12px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); }
@@ -367,6 +368,14 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .koreksi-grid { display: grid; grid-template-columns: 70px repeat(4, 1fr); gap: 6px; align-items: center; }
 .koreksi-grid input, .modal input, .modal textarea, .modal select { width: 100%; height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; background: var(--surface); color: var(--text); font: inherit; }
 .modal textarea { height: 70px; padding: 8px; }
+.nt-box { margin: 8px 0 14px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: 10px; }
+.nt-box.err { border-color: var(--bad); border-style: solid; }
+.nt-box .opt { padding: 6px 10px; }
+.nt-box .ql { gap: 10px; margin-bottom: 6px; }
+.nt-fasa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.nt-fasa label { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 12px; }
+.nt-fasa label span { padding: 2px 5px; border-radius: 4px; }
+.nt-fasa select { flex: 1; min-width: 0; height: 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
 .gps-box { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
 .gps-box.err { border-color: var(--bad); }
 .gps-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -575,7 +584,7 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
   <!-- ================= PETA ================= -->
   <section class="view" id="view-peta">
     <div class="toolbar">
-      <div class="map-cari"><input id="mapCari" type="search" placeholder="Cari gardu di peta (kode, nama, alamat)…" autocomplete="off"><div class="map-sug" id="mapSug"></div></div>
+      <div class="map-cari"><svg class="map-cari-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mapCari" type="search" placeholder="Cari gardu di peta (kode, nama, alamat)…" autocomplete="off" aria-label="Cari gardu di peta"><div class="map-sug" id="mapSug"></div></div>
       <select id="mapPenyulang"><option value="">Semua penyulang</option></select>
       <select id="mapStatus">
         <option value="">Semua status</option>
@@ -750,6 +759,10 @@ const STATUS_ORDER = ['over', 'normal', 'under', 'nodata'];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* Kode tanpa nol di depan angka: HG 040 = HG40 = hg 40 */
+const normNol = v => norm(v).replace(/(^|[A-Z])0+(?=\d)/g, '$1');
+const kodeCocok = (x, t) => { const tz = normNol(t); if (!tz) return 0; const ks = [...new Set([norm(x.kode), ...(x.kodeAlias || [])].map(normNol))];
+  return ks.some(c => c === tz) ? 3 : ks.some(c => c.indexOf(tz) === 0) ? 2 : ks.some(c => c.indexOf(tz) !== -1) ? 1 : 0; };
 const fmt = (n, d = 0) => n == null || isNaN(n) ? '–' : Number(n).toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const statusKey = it => (it.status === 'unknown' ? 'nodata' : it.status) || 'nodata';
@@ -769,7 +782,7 @@ function tanya(judul, isi, ya, opsi) {
   });
 }
 function hapusJur(i) {
-  FM.j[i] = null; ['r', 's', 't', 'n'].forEach(f => { delete FM.foto['j' + (i + 1) + f]; delete FM.manual['j' + (i + 1) + f]; });
+  FM.j[i] = null; if (FM.nt) FM.nt[i] = null; ['r', 's', 't', 'n'].forEach(f => { delete FM.foto['j' + (i + 1) + f]; delete FM.manual['j' + (i + 1) + f]; });
   renderForm(false); updateHasil(); saveDraft();
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2200); }
@@ -942,6 +955,7 @@ function applyList(data) {
   });
   S.byCode = {};
   S.items.forEach(it => (it.kodeAlias || [norm(it.kode)]).concat([norm(it.kode)]).forEach(c => S.byCode[c] = it));
+  S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => { const z = normNol(c); if (!S.byCode[z]) S.byCode[z] = it; }));
   $('#updatedInfo').textContent = data.updated ? 'Data per ' + new Date(data.updated).toLocaleString('id-ID') : '';
   fillPenyulang();
   renderDashboard();
@@ -1136,6 +1150,7 @@ const TEMUAN_GRUP = [
   ['Grounding LVC/PHBTR', /^Grounding LVC/, { 'Grounding LVC/PHBTR terputus': 'terputus', 'Grounding LVC/PHBTR tidak ada': 'tidak ada' }],
   ['Skun primer', /^Skun primer/, { 'Skun primer tidak ada': 'tidak ada', 'Skun primer tidak lengkap': 'tidak lengkap' }],
   ['Skun sekunder', /^Skun sekunder/, { 'Skun sekunder tidak ada': 'tidak ada', 'Skun sekunder tidak lengkap': 'tidak lengkap' }],
+  ['Rating NT-Fuse', /^NT-Fuse /, { 'NT-Fuse terlalu besar': 'terlalu besar', 'NT-Fuse lebih kecil dari beban': 'lebih kecil dari beban', 'NT-Fuse terlalu kecil': 'terlalu kecil' }],
   ['Lampu indikator', /^Lampu indikator/, { 'Lampu indikator tidak ada': 'tidak ada', 'Lampu indikator putus semua': 'putus semua', 'Lampu indikator putus sebagian': 'putus sebagian' }]
 ];
 function grupTemuan(t) { const g = TEMUAN_GRUP.find(g => g[1].test(t)); return g ? g[0] : t; }
@@ -1254,8 +1269,8 @@ function cariPeta(text) {
   const t = norm(text), tl = String(text || '').toLowerCase().trim();
   if (!tl) return [];
   return S.items.map(x => {
-    const k = norm(x.kode); let sc = 0;
-    if (k === t) sc = 100; else if (k.startsWith(t)) sc = 80; else if (k.includes(t)) sc = 60;
+    const kc = kodeCocok(x, text); let sc = 0;
+    if (kc === 3) sc = 100; else if (kc === 2) sc = 80; else if (kc === 1) sc = 60;
     else if ((x.namaGardu || '').toLowerCase().includes(tl)) sc = 40; else if ((x.alamat || '').toLowerCase().includes(tl)) sc = 30; else if ((x.penyulang || '').toLowerCase().includes(tl)) sc = 10;
     return [sc, x];
   }).filter(a => a[0]).sort((a, b) => b[0] - a[0] || a[1].kode.localeCompare(b[1].kode)).slice(0, 8).map(a => a[1]);
@@ -1369,7 +1384,7 @@ async function showDetail(kode) {
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Kondisi gardu</h3>${isAdmin() ? '<button class="btn no-print" id="btnUbahKondisi" style="height:32px">Ubah kondisi</button>' : ''}</div>
         <p class="sub">${d.kondisi && d.kondisi.sumber === 'koreksi' ? 'Dikoreksi admin ' + fmtDate(d.kondisi.ts) + (d.kondisi.oleh ? ' oleh ' + esc(d.kondisi.oleh) : '') : d.kondisi && d.kondisi.ts ? 'Dari inspeksi ' + fmtDate(d.kondisi.ts) : 'Dari data BOARD'}</p>
-        ${(d.temuanDetail || []).length ? `<div class="chips" style="margin-bottom:10px">${d.temuanDetail.slice().sort((a, b) => a.p < b.p ? -1 : 1).map(t => `<span class="chip">${prioBadge(t.p)} ${esc(t.item)}</span>`).join('')}</div>` : '<div class="st-normal" style="margin-bottom:10px">✓ Tidak ada temuan</div>'}
+        ${(d.temuanDetail || []).length ? `<div class="chips" style="margin-bottom:10px">${d.temuanDetail.slice().sort((a, b) => a.p < b.p ? -1 : 1).map(t => `<span class="chip" ${t.detail ? `title="${esc(t.detail)}"` : ''}>${prioBadge(t.p)} ${esc(t.item)}${t.detail ? `<small class="muted" style="display:block;font-weight:400">${esc(t.detail)}</small>` : ''}</span>`).join('')}</div>` : '<div class="st-normal" style="margin-bottom:10px">✓ Tidak ada temuan</div>'}
         <div class="facts">${(S.pertanyaan || []).filter(q => d.kondisi && d.kondisi.jawaban[q.key]).map(q => `<div class="fact"><div class="k">${esc(q.label)}</div><div class="v">${esc(d.kondisi.jawaban[q.key])}</div></div>`).join('') || '<div class="muted">Belum ada jawaban kondisi.</div>'}</div>
       </div>
       <div class="card">
@@ -1419,7 +1434,7 @@ function inspCard(x, tag, title, colorVar) {
     <table class="phase">
       <thead><tr><th>Arus (A)</th><th><span class="ph-r">R</span></th><th><span class="ph-s">S</span></th><th><span class="ph-t">T</span></th><th><span class="ph-n">N</span></th></tr></thead>
       <tbody>
-        ${row('Jurusan kiri', x.kiri)}${row('Jurusan tengah', x.tengah)}${row('Jurusan kanan', x.kanan)}${row('Total', x.total, 'total')}
+        ${['kiri', 'tengah', 'kanan'].map((nm, i) => row('Jurusan ' + nm + (x.nt && x.nt[i] ? `<br><small class="muted">NT-Fuse ${ntTeks(x.nt[i])}</small>` : ''), x[nm])).join('')}${row('Total', x.total, 'total')}
         <tr><td>Tegangan (V)</td><td class="num">${esc(x.voltage.rn)}<br><small class="muted">R-N</small></td><td class="num">${esc(x.voltage.sn)}<br><small class="muted">S-N</small></td><td class="num">${esc(x.voltage.tn)}<br><small class="muted">T-N</small></td><td class="num">${esc(x.voltage.ll)}<br><small class="muted">L-L</small></td></tr>
       </tbody>
     </table>
@@ -1427,6 +1442,7 @@ function inspCard(x, tag, title, colorVar) {
   </div>`;
 }
 
+function ntTeks(a) { const t = v => v == null ? '–' : typeof v === 'number' ? v : '?'; return Array.isArray(a) ? (a.every(v => v === a[0]) ? (typeof a[0] === 'number' ? a[0] + ' A' : 'tidak terbaca') : a.map(t).join('/') + ' A') : (typeof a === 'number' ? a + ' A' : 'tidak terbaca'); }
 function classifyLocal(x) {
   const t = String(x.keterangan || '').toLowerCase(), p = x.num && x.num.bebanPersen, L = S.limits;
   if (t.includes('over')) return 'over'; if (t.includes('under')) return 'under'; if (t.includes('normal')) return 'normal';
@@ -1670,6 +1686,7 @@ function formKoreksi(kunci) {
   const w = bukaModal(`<h3>Ubah pengukuran ${esc(d.kode)}</h3><p class="sub">${esc(r.jenis)} · ${esc(r.tanggal)}. Kosongkan satu jurusan bila tidak dipakai.</p>
     <div class="koreksi-grid"><b></b><b>R</b><b>S</b><b>T</b><b>N</b>
       ${['Kiri', 'Tengah', 'Kanan'].map((nm, ji) => `<span>${nm}</span>${[0, 1, 2, 3].map(fi => `<input inputmode="decimal" data-kj="${ji}_${fi}" value="${esc(val(jur[ji] && jur[ji][fi]))}">`).join('')}`).join('')}
+      ${['Kiri', 'Tengah', 'Kanan'].map((nm, ji) => { const a = (r.nt || [])[ji]; const arr = Array.isArray(a) ? a : [a, a, a]; return `<span style="font-size:11px">NT ${nm}</span>${[0, 1, 2].map(k => `<input inputmode="numeric" data-knt="${ji}_${k}" value="${esc(typeof arr[k] === 'number' ? arr[k] : '')}" placeholder="${'RST'[k]}">`).join('')}<small class="muted" style="align-self:center">A</small>`; }).join('')}
       <span>Tegangan</span>${[0, 1, 2].map(i => `<input inputmode="decimal" data-kv="${i}" value="${esc(val(v[i]))}" placeholder="${['R-N', 'S-N', 'T-N'][i]}">`).join('')}<small class="muted" style="align-self:center">R-N · S-N · T-N</small>
     </div>
     <div class="row2" style="margin-top:10px"><div class="field"><label>Tanggal & jam ukur</label><input type="datetime-local" id="mWaktu" value="${r.ts ? toLocalInput(r.ts) : ''}"></div>
@@ -1685,7 +1702,7 @@ function formKoreksi(kunci) {
     const msg = !jurusan.some(Boolean) ? 'Isi minimal satu jurusan.' : jurusan.some(a => a && a.slice(0, 3).some(x => x == null)) ? 'Arus R, S, T jurusan yang diisi harus lengkap.' : '';
     if (msg) { err.textContent = msg; err.classList.add('show'); return; }
     const wv = w.querySelector('#mWaktu').value;
-    kirimAdmin(w, 'koreksiInspeksi', { kode: d.kode, kunci, aksi: 'UBAH', data: { jurusan, tegangan, waktu: wv ? new Date(wv).toISOString() : null, petugas: w.querySelector('#mPetugas').value, catatan: w.querySelector('#mCatatan').value } }, 'Simpan perubahan');
+    kirimAdmin(w, 'koreksiInspeksi', { kode: d.kode, kunci, aksi: 'UBAH', data: { jurusan, tegangan, waktu: wv ? new Date(wv).toISOString() : null, nt: [0, 1, 2].map(ji => [0, 1, 2].map(k => { const a = (r.nt || [])[ji], old = Array.isArray(a) ? a[k] : a; return readNum(w.querySelector(`[data-knt="${ji}_${k}"]`).value) || (old === NT_TT ? NT_TT : null); })), petugas: w.querySelector('#mPetugas').value, catatan: w.querySelector('#mCatatan').value } }, 'Simpan perubahan');
   };
 }
 function formHapus(kunci) {
@@ -1758,7 +1775,7 @@ function suggestions(text) {
   if (!t) return [];
   const out = [];
   for (const x of S.items) {
-    const codeHit = (x.kodeAlias || [norm(x.kode)]).some(c => c.indexOf(tn) === 0) ? 2 : (x.kodeAlias || []).some(c => tn && c.indexOf(tn) !== -1) ? 1 : 0;
+    const codeHit = Math.max((x.kodeAlias || [norm(x.kode)]).some(c => c.indexOf(tn) === 0) ? 2 : (x.kodeAlias || []).some(c => tn && c.indexOf(tn) !== -1) ? 1 : 0, kodeCocok(x, t));
     const nameHit = String(x.namaGardu).toUpperCase().indexOf(t) !== -1 || String(x.alamat).toUpperCase().indexOf(t) !== -1;
     if (codeHit || nameHit) out.push([codeHit * 2 + (nameHit ? 1 : 0), x]);
   }
@@ -2010,6 +2027,22 @@ const FOTO_WAJIB = CFG.FOTO_WAJIB || { j1: true, v: true, fotoFull: true, fotoPh
 /* Jurusan pertama yang ada (kiri/tengah/kanan). Foto wajib berlaku untuk jurusan ini. */
 function jurUtama() { const i = FM.j.findIndex(Boolean); return i < 0 ? 0 : i; }
 function fotoAda(k) { const f = FM.foto[k] || {}; return !!(f.id || f.local); }
+/* Jurusan lengkap = R, S, T, N terisi dan keempat fotonya ada */
+function jurLengkap(ji) { const r = FM.j[ji]; return !!r && r.every(x => x != null) && ['r', 's', 't', 'n'].every(f => fotoAda('j' + (ji + 1) + f)); }
+/* Foto wajib di jurusan ini hanya bila belum ada jurusan lain yang lengkap berfoto */
+function wajibFotoJur(ji) { return !!FOTO_WAJIB.j1 && !FM.j.some((r, i) => r && i !== ji && jurLengkap(i)); }
+const NT_PILIHAN = [63, 80, 100, 125, 160, 200, 250, 300, 315, 400];
+const NT_TT = 'TIDAK DIKETAHUI';
+/* FM.nt[ji] = [R, S, T]; nilai angka atau 'TIDAK DIKETAHUI'. Format lama (satu angka) diubah ke 3 fasa. */
+function ntJur(ji) { if (!FM.nt) FM.nt = [null, null, null]; let v = FM.nt[ji]; if (!Array.isArray(v)) v = FM.nt[ji] = v == null ? [null, null, null] : [v, v, v]; return v; }
+function ntHtml(ji) {
+  const v = ntJur(ji), sama = v[0] != null && v.every(x => x === v[0]) ? v[0] : null;
+  const lbl = x => x === NT_TT ? 'Tidak terbaca' : x + ' A';
+  return `<div class="nt-box" data-ntbox="${ji}"><div style="margin-bottom:6px"><b style="font-size:13px">Rating NT-Fuse (A) *</b><div class="muted" style="font-size:11px">Pilih untuk semua fasa, lalu ubah per fasa bila berbeda.</div></div>
+    <div class="opts">${NT_PILIHAN.concat([NT_TT]).map(n => `<button type="button" class="opt ${sama === n ? 'on' : ''}" data-nt="${ji}" data-v="${n}">${n === NT_TT ? 'Tidak terbaca' : n}</button>`).join('')}</div>
+    <div class="nt-fasa">${['R', 'S', 'T'].map((f, k) => `<label><span class="ph-${f.toLowerCase()}">${f}</span><select data-ntf="${ji}_${k}"><option value="">–</option>${NT_PILIHAN.concat([NT_TT]).map(n => `<option value="${n}" ${v[k] === n ? 'selected' : ''}>${lbl(n)}</option>`).join('')}</select></label>`).join('')}</div></div>`;
+}
+function segarkanNt(ji) { const b = document.querySelector(`[data-ntbox="${ji}"]`); if (b) b.outerHTML = ntHtml(ji); }
 let FM = null;   // state form
 
 function draftKey(kode) { return 'draft_inspeksi_' + norm(kode); }
@@ -2075,8 +2108,9 @@ async function showInput(kode) {
     j: [[null, null, null, null], null, null], v: [null, null, null, null], foto: {}, manual: {},
     jawaban: Object.fromEntries(asetQ.filter(q => jaw0[q.key]).map(q => [q.key, jaw0[q.key]])),
     aset: { alamat: d.alamat !== '-' ? d.alamat : '', merk: d.merk !== '-' ? d.merk : '', tap: (d.aset && d.aset.tap) || '', daya: d.kapasitasKva || '', penyulang: d.penyulang !== '-' ? d.penyulang : '', kepemilikan: (d.aset && d.aset.kepemilikan) || '' },
-    catatan: '', lat: null, lng: null
+    catatan: '', lat: null, lng: null, nt: [null, null, null]
   };
+  if (!FM.nt) FM.nt = [null, null, null];
   FM.gardu = d;
   FM.baru = !!d.baru;
   renderForm(!!draft);
@@ -2162,7 +2196,8 @@ function renderForm(fromDraft) {
   const jurBlock = ji => `
     <div class="jur-head"><b>${jurNames[ji]}</b>
       ${nJur > 1 ? `<button type="button" class="btn" data-rmjur="${ji}" style="height:30px">Hapus</button>` : '<span class="muted" style="font-size:12px">minimal 1 jurusan</span>'}</div>
-    <div class="meas">${FORM_FASA.map((f, fi) => cellHtml('j' + (ji + 1) + f.toLowerCase(), f, FASA_COLOR[f], ji === jU && FOTO_WAJIB.j1, FM.j[ji][fi])).join('')}</div>`;
+    <div class="meas">${FORM_FASA.map((f, fi) => cellHtml('j' + (ji + 1) + f.toLowerCase(), f, FASA_COLOR[f], wajibFotoJur(ji), FM.j[ji][fi])).join('')}</div>
+    ${ntHtml(ji)}`;
   const grup = [...new Set(Q.filter(q => q.grup !== 'aset').map(q => q.grup))];
   const qHtml = q => {
     const cur = FM.jawaban[q.key] || '';
@@ -2191,7 +2226,7 @@ function renderForm(fromDraft) {
 
     <div class="card">
       <h3>Pengukuran arus (A)</h3>
-      <p class="sub">Tekan <b>Foto</b> pada layar tang ampere, angka akan terisi otomatis${S.config && S.config.ocr ? '' : ' (baca angka belum aktif, ketik angkanya)'}. Periksa lalu perbaiki bila keliru.</p>
+      <p class="sub">Isi jurusan yang ada (kiri, tengah, atau kanan). <b>Minimal satu jurusan lengkap R, S, T, N dengan foto.</b> Tekan <b>Foto</b> pada layar tang ampere, angka akan terisi otomatis${S.config && S.config.ocr ? '' : ' (baca angka belum aktif, ketik angkanya)'}. Periksa lalu perbaiki bila keliru.</p>
       ${[0, 1, 2].map(ji => FM.j[ji] ? jurBlock(ji) : '').join('')}
       ${[0, 1, 2].filter(ji => !FM.j[ji]).map(ji => `<button type="button" class="add-jur" data-addjur="${ji}">+ Tambah ${jurNames[ji]}</button>`).join('')}
     </div>
@@ -2332,13 +2367,15 @@ async function handlePhoto(key, file) {
   const keepOcr = f.ocr;
   refreshCell(key);
   if (keepOcr) { const inp = document.querySelector(`[data-val="${key}"]`); if (inp) { inp.classList.add('ocr'); inp.dataset.auto = '1'; } }
+  // Jurusan lain: tombol "isi tanpa foto" muncul begitu satu jurusan sudah lengkap berfoto
+  if (/^j\d/.test(key) && FM) [0, 1, 2].forEach(ji => { if (FM.j[ji] && 'j' + (ji + 1) !== key.slice(0, 2)) ['r', 's', 't', 'n'].forEach(f => { const k = 'j' + (ji + 1) + f; if (!fotoAda(k) && !FM.manual[k]) refreshCell(k); }); });
   updateHasil();
 }
 function refreshCell(key) {
   const el = document.querySelector(`[data-cell="${key}"]`);
   if (!el) return;
   let m = key.match(/^j(\d)([rstn])$/);
-  if (m) { const f = m[2].toUpperCase(); if (!FM.j[+m[1] - 1]) return; el.outerHTML = cellHtml(key, f, FASA_COLOR[f], +m[1] - 1 === jurUtama() && FOTO_WAJIB.j1, FM.j[+m[1] - 1][FORM_FASA.indexOf(f)]); return; }
+  if (m) { const f = m[2].toUpperCase(); if (!FM.j[+m[1] - 1]) return; el.outerHTML = cellHtml(key, f, FASA_COLOR[f], wajibFotoJur(+m[1] - 1), FM.j[+m[1] - 1][FORM_FASA.indexOf(f)]); return; }
   m = key.match(/^v(rn|sn|tn)$/);
   if (m) { const i = ['rn', 'sn', 'tn'].indexOf(m[1]); el.outerHTML = cellHtml(key, m[1].toUpperCase().replace('N', '-N'), FASA_COLOR['RST'[i]], FOTO_WAJIB.v, FM.v[i]); return; }
   const f = FM.foto[key] || {}, has = f.url || f.local, cam = el.querySelector('.cam');
@@ -2377,6 +2414,8 @@ $('#inputBody').addEventListener('click', e => {
     wrap.classList.remove('err');
     saveDraft(); return;
   }
+  const ntb = e.target.closest('[data-nt]');
+  if (ntb) { const ji = +ntb.dataset.nt, v = ntb.dataset.v === NT_TT ? NT_TT : +ntb.dataset.v; const cur = ntJur(ji); FM.nt[ji] = cur.every(x => x === v) ? [null, null, null] : [v, v, v]; segarkanNt(ji); saveDraft(); return; }
   const addj = e.target.closest('[data-addjur]');
   if (addj) { FM.j[+addj.dataset.addjur] = [null, null, null, null]; renderForm(false); saveDraft(); return; }
   const rm = e.target.closest('[data-rmjur]');
@@ -2403,6 +2442,13 @@ $('#inputBody').addEventListener('input', e => {
   saveDraft();
 });
 
+$('#inputBody').addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.ntf) return;
+  const [ji, k] = t.dataset.ntf.split('_').map(Number);
+  ntJur(ji)[k] = t.value === '' ? null : t.value === NT_TT ? NT_TT : +t.value;
+  segarkanNt(ji); saveDraft();
+});
+
 function validasi() {
   const err = [];
   document.querySelectorAll('.cell.err, .q.err, .field.err').forEach(x => x.classList.remove('err'));
@@ -2410,16 +2456,21 @@ function validasi() {
   if (!FM.petugas.trim()) err.push('Nama petugas belum diisi.');
   if (FM.baru) [['penyulang', 'Penyulang'], ['daya', 'Daya trafo (kVA)'], ['alamat', 'Alamat']].forEach(([k, l]) => {
     if (!String(FM.aset[k] || '').trim() || (k === 'daya' && !readNum(FM.aset[k]))) { err.push(l + ' gardu baru belum diisi.'); mark(`[data-asetf="${k}"]`); const b = $('#fAsetBox'); if (b) b.open = true; } });
-  const jN = ['kiri', 'tengah', 'kanan'], jU = jurUtama();
-  if (!FM.j.some(Boolean)) err.push('Isi minimal satu jurusan.');
-  FM.j.forEach((row, ji) => {
-    if (!row) return;
-    FORM_FASA.forEach((f, i) => {
-      const k = 'j' + (ji + 1) + f.toLowerCase();
-      if (row[i] == null && (ji === jU || i < 3)) { err.push('Jurusan ' + jN[ji] + ' fasa ' + f + ' belum diisi (atau hapus jurusan itu).'); mark(`[data-cell="${k}"]`); }
-      if (ji === jU && FOTO_WAJIB.j1 && !fotoAda(k)) { err.push('Foto jurusan ' + jN[ji] + ' fasa ' + f + ' belum ada.'); mark(`[data-cell="${k}"]`); }
-    });
+  const jN = ['kiri', 'tengah', 'kanan'];
+  const ada = [0, 1, 2].filter(ji => FM.j[ji]);
+  if (!ada.length) err.push('Isi minimal satu jurusan.');
+  ada.forEach(ji => {
+    FORM_FASA.slice(0, 3).forEach((f, i) => { if (FM.j[ji][i] == null) { err.push('Jurusan ' + jN[ji] + ' fasa ' + f + ' belum diisi (atau hapus jurusan itu).'); mark(`[data-cell="j${ji + 1}${f.toLowerCase()}"]`); } });
+    const ntv = ntJur(ji); if (ntv.some(x => x == null)) { err.push('Rating NT-Fuse jurusan ' + jN[ji] + ' fasa ' + ['R', 'S', 'T'].filter((f, k) => ntv[k] == null).join(', ') + ' belum dipilih.'); mark(`[data-ntbox="${ji}"]`); }
   });
+  const syaratLengkap = ji => FOTO_WAJIB.j1 ? jurLengkap(ji) : FM.j[ji].every(x => x != null);
+  if (ada.length && !ada.some(syaratLengkap)) {
+    // tandai jurusan yang paling mendekati lengkap
+    const skor = ji => FM.j[ji].filter(x => x != null).length + ['r', 's', 't', 'n'].filter(f => fotoAda('j' + (ji + 1) + f)).length;
+    const best = ada.slice().sort((a, b) => skor(b) - skor(a))[0];
+    err.unshift('Minimal satu jurusan (kiri, tengah, atau kanan) harus lengkap R, S, T, N' + (FOTO_WAJIB.j1 ? ' beserta fotonya' : '') + '. Yang paling dekat: jurusan ' + jN[best] + '.');
+    FORM_FASA.forEach(f => { const k = 'j' + (best + 1) + f.toLowerCase(); if (FM.j[best][FORM_FASA.indexOf(f)] == null || (FOTO_WAJIB.j1 && !fotoAda(k))) mark(`[data-cell="${k}"]`); });
+  }
   ['rn', 'sn', 'tn'].forEach((k, i) => { if (FM.v[i] == null) { err.push('Tegangan ' + k.toUpperCase() + ' belum diisi.'); mark(`[data-cell="v${k}"]`); } if (FOTO_WAJIB.v && !fotoAda('v' + k)) { err.push('Foto tegangan ' + k.toUpperCase() + ' belum ada.'); mark(`[data-cell="v${k}"]`); } });
   ['fotoFull', 'fotoPhbtr'].forEach(k => { if (FOTO_WAJIB[k] && !fotoAda(k)) { err.push((k === 'fotoFull' ? 'Foto gardu penuh' : 'Foto dalam PHBTR') + ' belum ada.'); mark(`[data-cell="${k}"]`); } });
   (S.pertanyaan || []).filter(q => q.wajib && !FM.jawaban[q.key]).forEach(q => { err.push(q.label + ' belum dipilih.'); mark(`[data-q="${q.key}"]`); });
@@ -2443,7 +2494,7 @@ async function simpanForm() {
     fotoLocal: Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => !f.id && f.local).map(([k, f]) => [k, f.local])),
     data: {
       kode: FM.kode, baru: !!FM.baru, waktu: new Date(FM.waktu).toISOString(), petugas: FM.petugas, jurusan: FM.j, tegangan: FM.v,
-      jawaban: FM.jawaban, catatan: FM.catatan, lat: FM.lat, lng: FM.lng, gpsManual: !!FM.gpsManual, gpsAkurasi: FM.gpsAcc || null,
+      jawaban: FM.jawaban, catatan: FM.catatan, lat: FM.lat, lng: FM.lng, nt: [0, 1, 2].map(i => FM.j[i] ? ntJur(i) : null), gpsManual: !!FM.gpsManual, gpsAkurasi: FM.gpsAcc || null,
       alamat: FM.aset.alamat, merk: FM.aset.merk, tap: FM.aset.tap, daya: FM.aset.daya, penyulang: FM.aset.penyulang, kepemilikan: FM.aset.kepemilikan, idKirim: FM.idKirim
     }
   };
