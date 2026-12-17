@@ -352,6 +352,9 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
 .antri-bar { display: none; z-index: 900; background: #fff4d6; color: #5a3d00; border-bottom: 1px solid #f0d58a; padding: 8px 14px; font-size: 13px; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .antri-bar.show { display: flex; }
+.antri-list { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.antri-it small { opacity: .8; }
+.sticky-save #btnTunda { flex: 0 1 180px; }
 .map-cari { position: relative; flex: 1 1 260px; min-width: 220px; }
 .map-cari input { width: 100%; padding-left: 38px !important; }
 .map-cari-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted, #6b7785); pointer-events: none; z-index: 1; }
@@ -712,7 +715,7 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
     <button class="btn primary" type="submit" style="width:100%;justify-content:center">Masuk</button>
   </form>
 </div>
-<div class="sticky-save no-print" id="stickySave"><button class="btn primary" id="btnSimpan" type="button">Simpan inspeksi</button></div>
+<div class="sticky-save no-print" id="stickySave"><button class="btn" id="btnTunda" type="button">Simpan, kirim nanti</button><button class="btn primary" id="btnSimpan" type="button">Simpan & kirim</button></div>
 <div class="tooltip" id="tip"></div>
 <div class="toast" id="toast"></div>
 <div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img alt="Foto gardu"></div>
@@ -2107,6 +2110,7 @@ async function showInput(kode) {
   let draft = null;
   try { draft = JSON.parse(localStorage.getItem(draftKey(d.kode)) || 'null'); } catch (e) {}
   if (draft && Date.now() - draft._t > 2 * 864e5) draft = null;
+  if (S.editAntri && norm(S.editAntri.kode) === norm(d.kode)) { draft = Object.assign({}, S.editAntri.fm, { _t: Date.now() }); S.editAntri = null; }
   const asetQ = (S.pertanyaan || []).filter(q => q.grup === 'aset');
   const jaw0 = (d.kondisi && d.kondisi.jawaban) || {};
   FM = draft || {
@@ -2502,16 +2506,19 @@ function validasi() {
   return err;
 }
 
-async function simpanForm() {
+const TUNDA_MENIT = 10;   // inspeksi "kirim nanti" dikirim otomatis setelah 10 menit tidak dibuka
+async function simpanForm(tunda) {
+  tunda = tunda === true;
   const box = $('#fErrors');
   const err = validasi();
   if (err.length) { box.innerHTML = '<b>Belum bisa disimpan:</b><br>' + err.slice(0, 8).map(esc).join('<br>') + (err.length > 8 ? '<br>…dan ' + (err.length - 8) + ' lagi' : ''); box.classList.add('show'); (document.querySelector('.err') || box).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   box.classList.remove('show');
-  const btn = $('#btnSimpan'); btn.disabled = true; btn.textContent = 'Menyimpan…';
+  const btn = $(tunda ? '#btnTunda' : '#btnSimpan'); const btnTeks = btn.textContent; btn.disabled = true; btn.textContent = 'Menyimpan…';
   localStorage.setItem('petugas', FM.petugas);
   FM.idKirim = FM.idKirim || ('k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   const item = {
-    id: FM.idKirim, kode: FM.kode, t: Date.now(),
+    id: FM.idKirim, kode: FM.kode, t: Date.now(), tKirim: tunda ? Date.now() + TUNDA_MENIT * 60000 : 0,
+    fm: JSON.parse(JSON.stringify(Object.assign({}, FM, { gardu: null }))),
     fotoIds: Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => f.id).map(([k, f]) => [k, f.id])),
     fotoLocal: Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => !f.id && f.local).map(([k, f]) => [k, f.local])),
     data: {
@@ -2522,9 +2529,24 @@ async function simpanForm() {
   };
   const kodeF = FM.kode;
   const selesai = html => { localStorage.removeItem(draftKey(kodeF)); delete S.detailCache[norm(kodeF)]; S.baruOk = null; FM = null; stopGps(); $('#stickySave').classList.remove('show'); $('#inputBody').innerHTML = html; window.scrollTo(0, 0); };
+  if (tunda) {
+    try { await ANTRI.put(item); }
+    catch (e) { box.innerHTML = '<b>Gagal menyimpan di HP:</b> ' + esc(e.message || e); box.classList.add('show'); btn.disabled = false; btn.textContent = btnTeks; return; }
+    btn.disabled = false; btn.textContent = btnTeks;
+    selesai(`<div class="form-wrap"><div class="card" style="text-align:center">
+      <div style="font-size:42px">💾</div><h3>Inspeksi ${esc(kodeF)} disimpan di HP</h3>
+      <p class="sub">Belum dikirim. Akan <b>dikirim otomatis pukul ${new Date(item.tKirim).toTimeString().slice(0, 5)}</b> (${TUNDA_MENIT} menit lagi) bila ada sinyal dan tidak sedang dibuka. Masih bisa diubah atau dikirim sekarang dari bar kuning di atas.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <a class="btn primary" href="#/input">Inspeksi gardu lain</a>
+        <button class="btn" type="button" data-kirimantri="1">Kirim sekarang</button>
+      </div></div></div>`);
+    cekAntrian(); return;
+  }
   try {
     if (!navigator.onLine) throw Object.assign(new Error('Tidak ada sinyal internet'), { jaringan: true });
     const r = await kirimItem(item, btn);
+    try { await ANTRI.del(item.id); } catch (e) {}   // bila ini inspeksi tertunda yang dibuka ulang
+    cekAntrian();
     const h = r.hasil;
     selesai(`<div class="form-wrap"><div class="card" style="text-align:center">
       <div style="font-size:42px">✓</div><h3>Inspeksi ${esc(r.kode)} tersimpan (${r.jenis})</h3>
@@ -2551,7 +2573,7 @@ async function simpanForm() {
       box.innerHTML = '<b>Gagal menyimpan:</b> ' + esc(err2.message) + '<br>Isian tetap tersimpan di HP ini.';
       box.classList.add('show');
     }
-  } finally { btn.disabled = false; btn.textContent = 'Simpan inspeksi'; }
+  } finally { btn.disabled = false; btn.textContent = btnTeks; }
 }
 
 /* =====================================================
@@ -2590,6 +2612,9 @@ async function prosesAntrian(paksa) {
   let ok = 0, putus = false;
   try {
     for (const it of list) {
+      const dibuka = FM && FM.idKirim === it.id && location.hash.startsWith('#/input/');
+      if (dibuka) continue;                                   // sedang diubah petugas
+      if (!paksa && it.tKirim && it.tKirim > Date.now()) continue;   // "kirim nanti": tunggu 10 menit
       try { await kirimItem(it); await ANTRI.del(it.id); ok++; delete S.detailCache[norm(it.kode)]; }
       catch (e) {
         if (e.jaringan) { putus = true; break; }
@@ -2606,13 +2631,22 @@ async function cekAntrian() {
   let list = []; try { list = await ANTRI.all(); } catch (e) {}
   if (!list.length) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
   const gagal = list.filter(x => x.gagal);
-  bar.innerHTML = `<span>📤 <b>${list.length} inspeksi belum terkirim</b> (${list.map(x => esc(x.kode)).join(', ')}). ${antriJalan ? 'Mengirim…' : navigator.onLine ? 'Akan dicoba lagi otomatis.' : 'Menunggu sinyal internet.'}
-    ${gagal.length ? `<br><small>Ditolak server: ${gagal.map(x => esc(x.kode + ': ' + x.gagal)).join('; ')}</small>` : ''}</span>
+  const jam = t => new Date(t).toTimeString().slice(0, 5);
+  const ket = x => x.gagal ? 'ditolak: ' + x.gagal : x.tKirim && x.tKirim > Date.now() ? 'kirim otomatis ' + jam(x.tKirim) : navigator.onLine ? 'akan dikirim' : 'menunggu sinyal';
+  bar.innerHTML = `<span>📤 <b>${list.length} inspeksi belum terkirim</b>${antriJalan ? ' · mengirim…' : ''}
+    <span class="antri-list">${list.map(x => `<span class="antri-it"><b>${esc(x.kode)}</b> <small>${esc(ket(x))}</small>${x.fm ? ` <a href="#" data-ubahantri="${esc(x.id)}">ubah</a>` : ''}</span>`).join('')}</span></span>
     <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" type="button" data-kirimantri="1" ${antriJalan ? 'disabled' : ''} style="height:32px">Kirim sekarang</button>
     ${gagal.length ? `<button class="btn" type="button" data-hapusantri="1" style="height:32px">Hapus yang ditolak</button>` : ''}</span>`;
   bar.classList.add('show');
 }
 document.addEventListener('click', async e => {
+  const ub = e.target.closest('[data-ubahantri]');
+  if (ub) {
+    e.preventDefault();
+    const it = (await ANTRI.all()).find(x => x.id === ub.dataset.ubahantri); if (!it || !it.fm) return;
+    it.tKirim = Date.now() + TUNDA_MENIT * 60000; await ANTRI.put(it);   // dibuka: hitung ulang 10 menit
+    S.editAntri = it; FM = null; go('#/input/' + encodeURIComponent(it.kode)); cekAntrian(); return;
+  }
   if (e.target.closest('[data-kirimantri]')) prosesAntrian(true);
   if (e.target.closest('[data-hapusantri]')) {
     if (!await tanya('Hapus inspeksi yang ditolak?', 'Inspeksi yang ditolak server akan dihapus dari HP ini dan tidak bisa dikirim lagi.', 'Hapus')) return;
@@ -2630,7 +2664,7 @@ function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
   const view = ['dashboard', 'peta', 'daftar', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
-  if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); }
+  if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {}); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   document.title = 'Data Gardu · PLN ULP Gunung Sitoli';
@@ -2647,7 +2681,8 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
-$('#btnSimpan').addEventListener('click', simpanForm);
+$('#btnSimpan').addEventListener('click', () => simpanForm(false));
+$('#btnTunda').addEventListener('click', () => simpanForm(true));
 
 /* ---------- Tema ---------- */
 /* Cetak selalu tema terang */
