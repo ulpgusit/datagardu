@@ -2074,6 +2074,13 @@ async function showInput(kode) {
   }
   body.innerHTML = '<div class="loading"><div class="spinner"></div>Menyiapkan form…</div>';
   let d;
+  // Form langsung dibuka dari daftar gardu (sudah ada di HP). Detail lengkap (jawaban terakhir,
+  // tap, kepemilikan) menyusul di latar belakang, petugas tidak perlu menunggu.
+  const itCepat = S.byCode[norm(kode)];
+  if (itCepat && !S.detailCache[norm(kode)]) {
+    d = Object.assign({}, itCepat, { kondisi: null, aset: {}, sementara: true });
+    fetchDetail(itCepat.kode).then(full => lengkapiForm(full)).catch(() => {});
+  } else
   try { d = await fetchDetail(kode); }
   catch (err) {
     const itL = S.byCode[norm(kode)];
@@ -2171,6 +2178,21 @@ document.addEventListener('input', e => {
   const v = parseFloat(String(e.target.value).replace(',', '.'));
   FM[e.target.id === 'fLat' ? 'lat' : 'lng'] = isFinite(v) ? v : null; saveDraft();
 });
+
+/* Detail lengkap tiba setelah form terbuka: isi data aset yang masih kosong + petunjuk "terakhir" */
+function lengkapiForm(full) {
+  if (!FM || !full || norm(FM.kode) !== norm(full.kode) || !FM.gardu || !FM.gardu.sementara) return;
+  FM.gardu = full;
+  const a = FM.aset;
+  if (!a.tap && full.aset && full.aset.tap) a.tap = full.aset.tap;
+  if (!a.kepemilikan && full.aset && full.aset.kepemilikan) a.kepemilikan = full.aset.kepemilikan;
+  const jaw0 = (full.kondisi && full.kondisi.jawaban) || {};
+  (S.pertanyaan || []).filter(q => q.grup === 'aset' && !FM.jawaban[q.key] && jaw0[q.key]).forEach(q => { FM.jawaban[q.key] = jaw0[q.key]; });
+  saveDraft();
+  const ae = document.activeElement;
+  const sedangKetik = ae && $('#inputBody').contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName);
+  if (!sedangKetik && location.hash.startsWith('#/input/')) { const y = window.scrollY; renderForm(false); window.scrollTo(0, y); }
+}
 
 function cellHtml(key, label, color, wajibFoto, value) {
   const f = FM.foto[key] || {};
@@ -2512,7 +2534,7 @@ async function simpanForm() {
         <a class="btn" href="#/input">Inspeksi gardu lain</a>
         <a class="btn no-petugas" href="#/jadwal">Jadwal</a>
       </div></div></div>`);
-    loadList(true);
+    if (!MODE_P) loadList(true);   // petugas tidak perlu memuat ulang seluruh data setelah simpan
   } catch (err2) {
     if (err2.jaringan) {
       try { await ANTRI.put(item); }
