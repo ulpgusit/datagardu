@@ -677,7 +677,7 @@ const PAKAI_API_FORM = !!CFG.FORM_API_URL;   // false = sementara memakai API da
 const DEMO = false, MODE_P = true;
 let PERAN = null;
 const LIST_KEY = 'inspeksi_daftar_v1';
-const VERSI = '2.9.2';
+const VERSI = '2.10';
 const S = { items: [], byCode: {}, limits: { overload: 80, underload: 30, unbalanceTinggi: 20 }, detailCache: {}, config: {}, pertanyaan: [] };
 function linkPetugas() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/(index|inspeksi)\.html$/, '') + 'inspeksi.html'; }
 const STATUS = {
@@ -1045,6 +1045,7 @@ async function showInput(kode) {
   } else if (draft && FM.koordSumber == null) FM.koordSumber = FM.gpsManual ? 'MANUAL' : FM.lat != null ? 'GPS' : '';
   FM.gardu = d;
   FM.baru = !!d.baru;
+  if (FM.alamatLama === undefined) FM.alamatLama = d.alamat && d.alamat !== '-' ? d.alamat : '';
   renderForm(!!draft);
   mulaiGps();
 }
@@ -1101,11 +1102,60 @@ function gpsHtml() {
       ${FM.lat != null ? `<a class="btn" style="height:32px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(FM.lat + ',' + FM.lng)}">Cek di peta</a>` : ''}</div>`;
 }
 function tampilGps() {
+  cekAlamat();
   const b = $('#fGpsBox'); if (!b) return;
   const a = document.activeElement;
   if (a && (a.id === 'fLat' || a.id === 'fLng') && FM && FM.koordSumber === 'MANUAL') return;   // jangan ganggu saat mengetik
   b.innerHTML = gpsHtml();
 }
+/* ---------- Alamat otomatis dari titik koordinat (Google Maps lewat Apps Script) ----------
+   Alamat lama diganti saran dari titik (lama atau baru) selama petugas belum mengetik sendiri.
+   Titik dianggap berubah bila bergeser ±100 m (3 desimal), supaya GPS yang bergoyang tidak memanggil terus. */
+let alamatTimer = 0, alamatMinta = '';
+function cekAlamat() {
+  if (!FM || FM.alamatDiketik || FM.lat == null || FM.lng == null) return;
+  const k = (+FM.lat).toFixed(3) + ',' + (+FM.lng).toFixed(3);
+  if (k === FM.alamatKoord || k === alamatMinta) return;
+  clearTimeout(alamatTimer);
+  alamatTimer = setTimeout(() => ambilAlamat(false), 1500);
+}
+async function ambilAlamat(paksa) {
+  if (!FM || FM.lat == null || FM.lng == null) return;
+  if (!paksa && FM.alamatDiketik) return;
+  const kode = FM.kode, lat = +FM.lat, lng = +FM.lng, k = lat.toFixed(3) + ',' + lng.toFixed(3);
+  alamatMinta = k; FM.alamatStatus = 'cari'; segarAlamatInfo();
+  try {
+    if (!navigator.onLine) throw new Error('offline');
+    const r = await api('alamat', { lat: lat.toFixed(6), lng: lng.toFixed(6) });
+    if (!FM || FM.kode !== kode || (FM.alamatDiketik && !paksa)) return;
+    FM.aset.alamat = r.alamat; FM.alamatSaran = r.alamat; FM.alamatKoord = k; FM.alamatStatus = 'ok'; FM.alamatDiketik = false;
+    const i = document.querySelector('[data-aset="alamat"]'); if (i && document.activeElement !== i) i.value = r.alamat;
+    const aj = $('#fAsetJudul'); if (aj) aj.innerHTML = asetJudul();
+    saveDraft();
+  } catch (e) { if (FM && FM.kode === kode) FM.alamatStatus = e.message === 'offline' ? 'offline' : 'gagal'; }
+  finally { if (alamatMinta === k) alamatMinta = ''; segarAlamatInfo(); }
+}
+function segarAlamatInfo() { const ai = $('#fAlamatInfo'); if (ai) ai.innerHTML = alamatInfoHtml(); }
+function alamatInfoHtml() {
+  if (!FM) return '';
+  const lama = FM.alamatLama && norm(FM.alamatLama) !== norm(FM.aset.alamat || '') ? `Alamat lama: <b>${esc(FM.alamatLama)}</b>. ` : '';
+  const st = FM.alamatStatus === 'cari' ? 'Mencari alamat dari titik koordinat…'
+    : FM.alamatDiketik ? 'Diketik petugas.'
+    : FM.alamatStatus === 'ok' && FM.alamatSaran === FM.aset.alamat ? 'Terisi otomatis dari titik koordinat (Google Maps). Ubah bila kurang tepat.'
+    : FM.alamatStatus === 'offline' ? 'Tidak ada sinyal: alamat belum bisa dicari otomatis.'
+    : FM.alamatStatus === 'gagal' ? 'Alamat otomatis tidak ditemukan. Ketik manual.' : '';
+  const tombol = [FM.lat != null && FM.alamatStatus !== 'cari' && (FM.alamatDiketik || FM.alamatStatus !== 'ok') ? '<button type="button" class="btn" data-alamat="koord" style="height:30px">Isi dari titik koordinat</button>' : '',
+    lama ? '<button type="button" class="btn" data-alamat="lama" style="height:30px">Pakai alamat lama</button>' : ''].join('');
+  return `<small class="muted" style="display:block;margin-top:4px">${st} ${lama}</small>${tombol ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${tombol}</div>` : ''}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-alamat]'); if (!b || !FM) return;
+  if (b.dataset.alamat === 'lama') {
+    FM.aset.alamat = FM.alamatLama; FM.alamatDiketik = true;
+    const i = document.querySelector('[data-aset="alamat"]'); if (i) i.value = FM.alamatLama;
+    saveDraft(); segarAlamatInfo();
+  } else { FM.alamatDiketik = false; FM.alamatKoord = ''; ambilAlamat(true); }
+});
 function kembaliLama() { FM.lat = FM.koordLama.lat; FM.lng = FM.koordLama.lng; FM.koordSumber = 'LAMA'; FM.gpsAcc = null; }
 document.addEventListener('click', async e => {
   if (!FM) return;
@@ -1129,7 +1179,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('input', e => {
   if (!FM || FM.koordSumber !== 'MANUAL' || (e.target.id !== 'fLat' && e.target.id !== 'fLng')) return;
   const v = parseFloat(String(e.target.value).replace(',', '.'));
-  FM[e.target.id === 'fLat' ? 'lat' : 'lng'] = isFinite(v) ? v : null; saveDraft();
+  FM[e.target.id === 'fLat' ? 'lat' : 'lng'] = isFinite(v) ? v : null; saveDraft(); cekAlamat();
 });
 
 /* Detail lengkap tiba setelah form terbuka: isi data aset yang masih kosong + petunjuk "terakhir" */
@@ -1269,6 +1319,7 @@ function renderForm(fromDraft) {
       <div class="row2" style="margin-top:10px">
         ${asetWajib().map(([k, l]) => [k, l + ' *']).concat([['kepemilikan', 'Kepemilikan (kosong bila PLN)']]).map(([k, l]) => k === 'penyulang'
           ? `<div class="field" data-asetf="${k}"><label>${l}</label><select data-aset="penyulang"><option value="">Pilih penyulang</option>${penyulangPilihan().map(x => `<option ${norm(x) === norm(FM.aset.penyulang) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`
+          : k === 'alamat' ? `<div class="field" data-asetf="alamat" style="grid-column:1/-1"><label>${l}</label><input data-aset="alamat" value="${esc(FM.aset.alamat || '')}" placeholder="Jalan, desa, kabupaten"><div id="fAlamatInfo">${alamatInfoHtml()}</div></div>`
           : `<div class="field" data-asetf="${k}"><label>${l}</label><input data-aset="${k}" value="${esc(FM.aset[k] == null ? '' : FM.aset[k])}" ${k === 'daya' ? 'inputmode="decimal"' : ''}></div>`).join('')}
       </div>
       ${ompong() ? '<p class="muted" style="font-size:var(--fs-2);margin:0 0 6px">Tanpa trafo: merk, daya, dan tap tidak diisi. Daya dicatat OMPONG.</p>' : ''}
@@ -1488,7 +1539,7 @@ $('#inputBody').addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.val) { t.dataset.auto = '0'; t.classList.remove('ocr'); setVal(t.dataset.val, readNum(t.value)); updateHasil(); }
   else if (t.dataset.qval) FM.jawaban[t.dataset.qval] = t.value.trim();
-  else if (t.dataset.aset) { FM.aset[t.dataset.aset] = t.value; if (t.dataset.aset === 'daya') updateHasil(); const aj = $('#fAsetJudul'); if (aj) aj.innerHTML = asetJudul(); t.closest('.field').classList.remove('err'); }
+  else if (t.dataset.aset) { FM.aset[t.dataset.aset] = t.value; if (t.dataset.aset === 'alamat') { FM.alamatDiketik = true; const ai = $('#fAlamatInfo'); if (ai) ai.innerHTML = alamatInfoHtml(); } if (t.dataset.aset === 'daya') updateHasil(); const aj = $('#fAsetJudul'); if (aj) aj.innerHTML = asetJudul(); t.closest('.field').classList.remove('err'); }
   else if (t.id === 'fWaktu') { FM.waktu = t.value; const j = jenisDari(t.value); const b = $('#fJenis'); b.textContent = j; b.style.background = `var(${j === 'WBP' ? '--series-2' : '--series-1'})`; }
   else if (t.id === 'fPetugas') FM.petugas = t.value;
   else if (t.id === 'fCatatan') FM.catatan = t.value;

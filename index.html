@@ -1572,18 +1572,25 @@ function formIdentitas(d, fokusKoordinat) {
   const card = $('#identCard');
   const F = [['nama', 'Nama gardu', d.namaGardu], ['alamat', 'Alamat', d.alamat], ['penyulang', 'Penyulang', d.penyulang], ['merk', 'Merk trafo', d.merk], ['kapasitas', 'Kapasitas (kVA)', d.kapasitasKva],
     ['tap', 'Tap trafo', (d.aset && d.aset.tap) || ''], ['pangkal', 'Pangkal / section / lateral', d.pangkal], ['kepemilikan', 'Kepemilikan (kosong bila PLN)', (d.aset && d.aset.kepemilikan) || ''],
+    ['konstruksi', 'Konstruksi (jumlah pole)', (d.kondisi && d.kondisi.jawaban && d.kondisi.jawaban.konstruksi) || ''],
     ['latitude', 'Latitude', d.latitude], ['longitude', 'Longitude', d.longitude]];
+  const qKons = (S.pertanyaan || []).find(q => q.key === 'konstruksi');
+  const opsiKons = qKons ? qKons.opsi.filter(o => !(qKons.nonaktif || []).includes(o)) : ['DOUBLE POLE', 'SINGLE POLE'];
+  const kodeAneh = !/^[A-Z]{1,6}\s?\d/.test(String(d.kode || ''));
   const awal = {};
   F.forEach(([k, , v]) => awal[k] = v == null || v === '-' ? '' : String(v));
   const tampil = Object.assign({}, awal);
   if ((d.koordinatStatus === 'dikoreksi' || d.koordinatStatus === 'ditukar') && d.koordinatAsli) {
     const [a, b] = d.koordinatAsli.split(',').map(x => x.trim()); awal.latitude = a; awal.longitude = b;   // di sumber masih format lama
   }
-  card.innerHTML = `<h3>Ubah identitas ${esc(d.kode)}</h3>
+  card.innerHTML = `<h3>Ubah identitas ${esc(d.kode)}${d.namaGardu && norm(d.namaGardu) !== norm(d.kode) && d.namaGardu !== '-' ? ' <span class="muted" style="font-weight:600">· nama ' + esc(d.namaGardu) + '</span>' : ''}</h3>
     <p class="sub">Perubahan langsung ditulis ke data sumber (Rekap Responses) dan dicatat di sheet LOG EDIT APLIKASI.</p>
-    <div class="row2">${F.map(([k, l]) => `<div class="field"><label>${l}</label><input data-ed="${k}" value="${esc(tampil[k])}" ${['kapasitas', 'latitude', 'longitude'].includes(k) ? 'inputmode="decimal"' : ''} ${k === 'penyulang' ? 'list="dlPenyEd"' : ''}></div>`).join('')}</div>
+    ${kodeAneh ? `<div class="banner show" style="margin:0 0 10px;background:var(--warn-bg, rgba(240,140,0,.12));border-color:var(--warn)"><b>Kode gardu "${esc(d.kode)}" tidak sesuai format</b> (contoh: LH 075). Kemungkinan salah ketik saat mengisi Google Form, sehingga tercatat sebagai gardu tersendiri. Perubahan di sini hanya masuk ke data berkode "${esc(d.kode)}" ini, tidak ke gardu lain. Kode tidak bisa diubah dari aplikasi: perbaiki kolom NO GARDU di sheet Rekap Responses / Form Responses 1.</div>` : ''}
+    <div class="row2">${F.map(([k, l]) => k === 'konstruksi'
+      ? `<div class="field"><label>${l}</label><select data-ed="konstruksi"><option value="">–</option>${opsiKons.concat(tampil.konstruksi && !opsiKons.includes(tampil.konstruksi) ? [tampil.konstruksi] : []).map(o => `<option ${o === tampil.konstruksi ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`
+      : `<div class="field"><label>${l}</label><input data-ed="${k}" value="${esc(tampil[k])}" ${['kapasitas', 'latitude', 'longitude'].includes(k) ? 'inputmode="decimal"' : ''} ${k === 'penyulang' ? 'list="dlPenyEd"' : ''}></div>`).join('')}</div>
     <datalist id="dlPenyEd">${[...new Set(S.items.map(x => x.penyulang).filter(x => x && x !== '-'))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-    <button type="button" class="btn" id="edGps" style="margin:4px 0 10px">Pakai lokasi HP saat ini</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px"><button type="button" class="btn" id="edGps">Pakai lokasi HP saat ini</button><button type="button" class="btn" id="edAlamat">Isi alamat dari titik koordinat</button></div>
     <div class="row2">
       <div class="field"><label>Nama Anda *</label><input id="edOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
       ${isAdmin() ? '' : `<div class="field"><label>PIN edit *</label><input id="edPin" type="password" inputmode="numeric" autocomplete="off" value="${esc(sessionStorage.getItem('pinEdit') || '')}"></div>`}
@@ -1592,6 +1599,16 @@ function formIdentitas(d, fokusKoordinat) {
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="edSimpan">Simpan ke data sumber</button><button class="btn" id="edBatal">Batal</button></div>`;
   if (fokusKoordinat) { const la = card.querySelector('[data-ed="latitude"]'); la.focus(); la.scrollIntoView({ block: 'center' }); }
   $('#edBatal').onclick = () => route();
+  $('#edAlamat').onclick = async () => {
+    const kd = k => { const v = parseFloat(String(card.querySelector(`[data-ed="${k}"]`).value).replace(',', '.')); return isFinite(v) && v ? v : null; };
+    const la = kd('latitude'), lo = kd('longitude');
+    const b = $('#edAlamat'); if (la == null || lo == null) return toast('Isi latitude & longitude dulu');
+    b.disabled = true; b.textContent = 'Mencari alamat…';
+    const info = t => { const f = card.querySelector('[data-ed="alamat"]').closest('.field'); let el = f.querySelector('.ed-alamat-info'); if (!el) { el = document.createElement('small'); el.className = 'ed-alamat-info muted'; el.style.cssText = 'display:block;margin-top:4px'; f.appendChild(el); } el.textContent = t; };
+    try { const r = await api('alamat', { lat: la, lng: lo }); card.querySelector('[data-ed="alamat"]').value = r.alamat; info('Alamat baru diambil dari Google Maps sesuai latitude & longitude. Belum tersimpan: periksa dulu, lalu tekan Simpan.'); }
+    catch (e) { info('Alamat tidak bisa diambil: ' + e.message); }
+    finally { b.disabled = false; b.textContent = 'Isi alamat dari titik koordinat'; }
+  };
   $('#edGps').onclick = () => {
     if (!navigator.geolocation) return toast('Lokasi HP tidak tersedia');
     $('#edGps').textContent = 'Mencari lokasi…';
