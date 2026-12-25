@@ -544,6 +544,26 @@ html, body { max-width: 100%; overflow-x: clip; }
 </style>
 <style>
 .no-petugas { display: none !important; }
+.gps-sumber { font-size: 13px; margin-top: 6px; }
+.pg-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.pg-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 4px 4px 10px; border:1px solid var(--border); border-radius:999px; font-size:13px; background:var(--surface); }
+.pg-chip button { border:0; background:transparent; color:var(--muted); font-size:16px; cursor:pointer; width:24px; height:24px; border-radius:50%; }
+.pg-add { display:flex; gap:6px; } .pg-add input { flex:1; min-width:0; height:38px; border:1px solid var(--border); border-radius:10px; padding:0 10px; background:var(--surface); color:inherit; }
+.pg-q { border:1px solid var(--border); border-radius:12px; padding:8px 10px; margin:8px 0; }
+.pg-q summary { cursor:pointer; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.pg-q[open] summary { margin-bottom:8px; }
+.pg-ord { display:inline-flex; gap:2px; } .pg-ord button { border:1px solid var(--border); background:var(--surface); color:inherit; border-radius:6px; width:26px; height:24px; font-size:10px; cursor:pointer; } .pg-ord button:disabled { opacity:.3; }
+.pg-b { font-size:10px; font-weight:700; padding:2px 6px; border-radius:6px; background:var(--surface-2, #eef2f7); color:var(--muted); } .pg-b.off { background:#fde2e2; color:#a11; } .pg-b.new { background:#e3f1ff; color:#0b5394; }
+.pg-cek { display:flex; align-items:center; gap:8px; font-size:14px; margin:6px 0; }
+.pg-o { display:flex; align-items:center; gap:6px; padding:4px 0; border-bottom:1px dashed var(--border); flex-wrap:wrap; } .pg-o span { flex:1; min-width:120px; font-size:13px; font-weight:600; } .pg-o.off span { text-decoration:line-through; color:var(--muted); }
+.pg-o .btn { height:28px; font-size:12px; padding:0 8px; } .pg-o select { height:28px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:inherit; font-size:12px; }
+.pg-baru { margin-top:12px; padding-top:10px; border-top:1px solid var(--border); }
+.pg-baru select, .pg-baru input { width:100%; height:38px; border:1px solid var(--border); border-radius:10px; padding:0 10px; background:var(--surface); color:inherit; }
+.baru-sep { display:flex; align-items:center; gap:8px; margin:14px 0 10px; color:var(--muted); font-size:12px; }
+.baru-sep::before, .baru-sep::after { content:''; flex:1; height:1px; background:var(--border); }
+.kode-baru { display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px; margin:6px 0 14px; border:2px dashed var(--brand); border-radius:12px; }
+.kode-baru b { font-size:30px; letter-spacing:2px; }
+.kode-baru small { color:var(--muted); font-size:12px; }
 .topbar .brand { cursor: default; }
 .top-sp { flex: 1; }
 </style>
@@ -578,7 +598,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 <footer>
   <span>#1 Energy Solutions</span>
-  <span><span id="updatedInfo"></span> <a href="#" id="logoutLink" onclick="logout();return false">· Keluar</a> <a href="index.html?petugas=0" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
+  <span><span id="updatedInfo"></span> <a href="#" id="logoutLink" onclick="logout();return false">· Keluar</a> <a href="#/pengaturan" id="linkPengaturan" style="display:none">· Pengaturan</a> <a href="index.html?petugas=0" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
   <span>PLN UP3 Nias · PLN UID Sumatera Utara</span>
 </footer>
 
@@ -744,9 +764,14 @@ function logout() { hapusSesi(); location.reload(); }
 /* =====================================================
    DAFTAR GARDU (ringan: identitas + jawaban terakhir)
    ===================================================== */
-function bukaJawaban(a) {
+/* 'j' = jawaban ringkas (nomor pilihan). kunci/opsiJ = urutan & pilihan saat disandikan server. */
+function bukaJawaban(a, kunci, opsiJ) {
   const o = {};
-  (a || []).forEach((v, i) => { const q = S.pertanyaan[i]; if (!q || v == null) return; o[q.key] = Array.isArray(v) ? v.map(k => q.opsi[k]).filter(Boolean).join(', ') : typeof v === 'number' && q.opsi ? q.opsi[v] : String(v); });
+  (a || []).forEach((v, i) => {
+    const key = kunci ? kunci[i] : (S.pertanyaan[i] || {}).key, opsi = kunci ? (opsiJ || [])[i] : (S.pertanyaan[i] || {}).opsi;
+    if (!key || v == null) return;
+    o[key] = Array.isArray(v) ? v.map(k => (opsi || [])[k]).filter(Boolean).join(', ') : typeof v === 'number' && opsi ? opsi[v] : String(v);
+  });
   return o;
 }
 async function loadList(refresh) {
@@ -775,9 +800,13 @@ async function loadList(refresh) {
 function applyList(data) {
   S.config = data.config || {};
   S.limits = Object.assign(S.limits, data.config || {});
-  if (data.peran) { PERAN = data.peran; $('#linkDashboard').style.display = PERAN === 'admin' ? '' : 'none'; }
+  if (data.peran) { PERAN = data.peran; ['#linkDashboard', '#linkPengaturan'].forEach(x => $(x).style.display = PERAN === 'admin' ? '' : 'none'); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
-  S.items = (data.items || []).map(it => Object.assign({}, it, { namaGardu: it.namaGardu || it.kode, jawaban: it.j ? bukaJawaban(it.j) : it.jawaban }));
+  S.items = (data.items || []).map(it => Object.assign({}, it, { namaGardu: it.namaGardu || it.kode, jawaban: it.j ? bukaJawaban(it.j, data.kunci, data.opsiJ) : it.jawaban,
+    lat: it.lat != null ? it.lat : it.latitude, lng: it.lng != null ? it.lng : it.longitude }));
+  S.penyulangDaftar = (data.penyulang && data.penyulang.length ? data.penyulang : [...new Set(S.items.map(x => String(x.penyulang || '').toUpperCase()).filter(x => x && x !== '-'))]).slice().sort();
+  S.petugasDaftar = data.petugasDaftar && data.petugasDaftar.length ? data.petugasDaftar : ['Laoli & Lase'];
+  S.pengaturanInfo = { diubah: data.pengaturanDiubah || '', oleh: data.pengaturanOleh || '' };
   S.byCode = {}; S.detailCache = {};
   S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => S.byCode[c] = it));
   S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => { const z = normNol(c); if (!S.byCode[z]) S.byCode[z] = it; }));
@@ -885,7 +914,9 @@ async function showInput(kode) {
     body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Input inspeksi gardu</h3><p class="sub">Ketik nomor gardu yang akan diukur. Gardu yang belum pernah diinspeksi bisa langsung didaftarkan.</p>
       <div class="field"><label>Nomor gardu</label><input id="fKodeCari" placeholder="Contoh: GS 003" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"></div>
       <button class="btn primary" id="fMulai" style="width:100%;justify-content:center;height:44px">Mulai inspeksi</button>
-      <p class="muted" style="font-size:12px;margin-top:10px">Tips: scan QR label di gardu untuk langsung membuka form gardu itu.</p></div>
+      <p class="muted" style="font-size:12px;margin-top:10px">Tips: scan QR label di gardu untuk langsung membuka form gardu itu.</p>
+      <div class="baru-sep"><span>atau</span></div>
+      <a class="btn" href="#/baru" id="fTanpaKode" style="width:100%;justify-content:center;height:44px">Gardu belum punya kode / kode tidak terbaca</a></div>
       <div class="card no-petugas"><h3>Link untuk petugas lapangan</h3>
         <p class="sub">Petugas hanya melihat form inspeksi, tanpa dashboard. Kirim lewat WhatsApp, lalu petugas bisa memilih "Tambahkan ke layar utama" di browser HP.</p>
         <div class="field"><input id="fLinkP" readonly value="${esc(linkPetugas())}"></div>
@@ -920,7 +951,8 @@ async function showInput(kode) {
       body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Gardu ${esc(kb)} belum terdaftar</h3>
         <p class="sub">Gardu ini belum pernah diinspeksi. Periksa lagi nomornya. Jika benar gardu baru, daftarkan sekaligus inspeksi sekarang.</p>
         ${mirip.length ? `<div class="muted" style="font-size:12px;margin-bottom:6px">Nomor yang mirip:</div><div class="opts" style="margin-bottom:12px">${mirip.map(x => `<a class="opt" href="#/input/${encodeURIComponent(x.kode)}">${esc(x.kode)}</a>`).join('')}</div>` : ''}
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="fBaruYa" style="height:44px">Ya, daftarkan gardu baru ${esc(kb)}</button><a class="btn" href="#/input" style="height:44px">Ganti nomor</a></div></div></div>`;
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="fBaruYa" style="height:44px">Ya, daftarkan gardu baru ${esc(kb)}</button><a class="btn" href="#/input" style="height:44px">Ganti nomor</a></div>
+        <p class="muted" style="font-size:12px;margin-top:10px">Nomor di gardu kosong atau tidak terbaca? <a href="#/baru">Buat kode otomatis</a></p></div></div>`;
       $('#fBaruYa').onclick = () => { S.baruOk = norm(kb); showInput(kb); };
       if (!dr) return;
       S.baruOk = norm(kb);
@@ -943,6 +975,13 @@ async function showInput(kode) {
     catatan: '', lat: null, lng: null, nt: [null, null, null]
   };
   if (!FM.nt) FM.nt = [null, null, null];
+  if (!FM.statusGardu) FM.statusGardu = STATUS_G.some(x => x[0] === d.statusGardu) ? d.statusGardu : 'AKTIF';
+  if (S.baruInfo && norm(S.baruInfo.kode) === norm(d.kode)) { FM.kodeOtomatis = true; FM.kodeTertulis = S.baruInfo.kodeTertulis; S.baruInfo = null; }
+  const latL = d.lat != null ? d.lat : d.latitude, lngL = d.lng != null ? d.lng : d.longitude;
+  if (!d.baru && typeof latL === 'number' && typeof lngL === 'number' && latL && lngL) {
+    FM.koordLama = { lat: latL, lng: lngL };
+    if (!draft || !FM.koordSumber) { FM.lat = latL; FM.lng = lngL; FM.koordSumber = 'LAMA'; }
+  } else if (draft && FM.koordSumber == null) FM.koordSumber = FM.gpsManual ? 'MANUAL' : FM.lat != null ? 'GPS' : '';
   FM.gardu = d;
   FM.baru = !!d.baru;
   renderForm(!!draft);
@@ -952,6 +991,11 @@ async function showInput(kode) {
 /* ---------- GPS: status terkunci + koordinat otomatis ---------- */
 const GPS_KUNCI_M = 30;   // akurasi <= 30 m dianggap terkunci
 let gpsWatch = null, gpsState = { st: 'cari', acc: null, msg: '' };
+/* Titik lokasi:
+   - Gardu yang sudah punya koordinat: TETAP titik lama. Petugas bisa memilih "Pakai lokasi HP sekarang"
+     (supaya tidak berubah tanpa sengaja bila form disimpan di tempat lain).
+   - Gardu baru / belum punya koordinat: otomatis dari GPS HP.
+   - Ketik manual tetap bisa setelah peringatan. Asal titik (GPS HP / manual / tidak diubah) ikut tersimpan. */
 function mulaiGps() {
   stopGps();
   if (!FM) return;
@@ -961,9 +1005,10 @@ function mulaiGps() {
   gpsWatch = navigator.geolocation.watchPosition(p => {
     if (!FM) return stopGps();
     const acc = Math.round(p.coords.accuracy);
-    gpsState = { st: acc <= GPS_KUNCI_M ? 'kunci' : 'lemah', acc };
-    if (!FM.gpsManual && (FM.gpsAcc == null || acc <= FM.gpsAcc + 5 || Date.now() - (FM.gpsT || 0) > 120000)) {
-      FM.lat = +p.coords.latitude.toFixed(7); FM.lng = +p.coords.longitude.toFixed(7); FM.gpsAcc = acc; FM.gpsT = Date.now(); saveDraft();
+    gpsState = { st: acc <= GPS_KUNCI_M ? 'kunci' : 'lemah', acc, lat: +p.coords.latitude.toFixed(7), lng: +p.coords.longitude.toFixed(7) };
+    const ikut = !FM.koordLama && FM.koordSumber !== 'MANUAL';
+    if (ikut && (FM.gpsAcc == null || acc <= FM.gpsAcc + 5 || Date.now() - (FM.gpsT || 0) > 120000)) {
+      FM.lat = gpsState.lat; FM.lng = gpsState.lng; FM.gpsAcc = acc; FM.gpsT = Date.now(); FM.koordSumber = 'GPS'; saveDraft();
     }
     tampilGps();
   }, err => {
@@ -973,34 +1018,55 @@ function mulaiGps() {
 }
 function stopGps() { if (gpsWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
 function gpsHtml() {
-  const g = gpsState, man = FM && FM.gpsManual;
-  const pill = man ? ['warn', 'Diisi manual'] : g.st === 'kunci' ? ['ok', 'GPS terkunci'] : g.st === 'lemah' ? ['warn', 'GPS belum terkunci'] : g.st === 'mati' ? ['bad', 'GPS tidak aktif'] : ['warn', 'Mencari sinyal GPS…'];
-  const info = man ? 'Koordinat diketik manual. Akan dicatat di catatan inspeksi.' : g.st === 'kunci' ? 'Akurasi ±' + g.acc + ' m. Koordinat terisi otomatis.' : g.st === 'lemah' ? 'Akurasi ±' + g.acc + ' m. Tunggu sampai di bawah ' + GPS_KUNCI_M + ' m (tetap di dekat gardu, tempat terbuka).' : g.st === 'mati' ? esc(g.msg || '') : 'Tunggu beberapa detik…';
-  return `<div class="gps-head"><span class="gps-pill gps-${pill[0]}"><i></i>${pill[1]}</span><small class="muted">${info}</small></div>
+  if (!FM) return '';
+  const g = gpsState, man = FM.koordSumber === 'MANUAL', lama = FM.koordLama;
+  const pill = g.st === 'kunci' ? ['ok', 'GPS HP terkunci ±' + g.acc + ' m'] : g.st === 'lemah' ? ['warn', 'GPS HP belum terkunci ±' + g.acc + ' m'] : g.st === 'mati' ? ['bad', 'GPS HP tidak aktif'] : ['warn', 'Mencari sinyal GPS…'];
+  const jauh = lama && FM.lat != null && FM.koordSumber !== 'LAMA' ? jarakM(lama.lat, lama.lng, FM.lat, FM.lng) : null;
+  const sumber = man ? '<b>Diketik manual.</b> Akan dicatat sebagai titik manual.'
+    : FM.koordSumber === 'LAMA' ? '<b>Titik tersimpan (data lama).</b> Tidak berubah kecuali Anda memilih memakai lokasi HP.'
+    : FM.koordSumber === 'GPS' ? '<b>Dari GPS HP</b> (±' + (FM.gpsAcc || '?') + ' m)' + (lama ? '.' : ', terisi otomatis.')
+    : g.st === 'mati' ? esc(g.msg || '') : 'Menunggu GPS HP…';
+  const bisaPakai = g.lat != null && !man;
+  return `<div class="gps-head"><span class="gps-pill gps-${pill[0]}"><i></i>${pill[1]}</span></div>
+    <div class="gps-sumber">${sumber}${jauh != null ? ` <span class="${jauh > 100 ? 'st-over' : 'muted'}">Berjarak ±${fmt(jauh)} m dari titik lama.</span>` : ''}${!lama && !man && g.st === 'lemah' ? ` <span class="muted">Tunggu sampai di bawah ${GPS_KUNCI_M} m (dekat gardu, tempat terbuka).</span>` : ''}</div>
     <div class="row2" style="margin-top:8px">
-      <div class="field" style="margin:0"><label>Latitude</label><input id="fLat" inputmode="decimal" value="${FM && FM.lat != null ? esc(FM.lat) : ''}" ${man ? '' : 'readonly'} placeholder="${man ? 'contoh 1.2894' : 'otomatis dari GPS'}"></div>
-      <div class="field" style="margin:0"><label>Longitude</label><input id="fLng" inputmode="decimal" value="${FM && FM.lng != null ? esc(FM.lng) : ''}" ${man ? '' : 'readonly'} placeholder="${man ? 'contoh 97.6143' : 'otomatis dari GPS'}"></div>
+      <div class="field" style="margin:0"><label>Latitude</label><input id="fLat" inputmode="decimal" value="${FM.lat != null ? esc(FM.lat) : ''}" ${man ? '' : 'readonly'} placeholder="${man ? 'contoh 1.2894' : 'dari GPS HP'}"></div>
+      <div class="field" style="margin:0"><label>Longitude</label><input id="fLng" inputmode="decimal" value="${FM.lng != null ? esc(FM.lng) : ''}" ${man ? '' : 'readonly'} placeholder="${man ? 'contoh 97.6143' : 'dari GPS HP'}"></div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${man ? '<button type="button" class="btn" id="fGpsAuto" style="height:32px">Pakai GPS lagi</button>' : '<button type="button" class="btn" id="fGpsManual" style="height:32px">Ubah koordinat manual</button>'}
-      ${FM && FM.lat != null ? `<a class="btn" style="height:32px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(FM.lat + ',' + FM.lng)}">Cek di peta</a>` : ''}</div>`;
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      ${lama && !man ? `<button type="button" class="btn ${FM.koordSumber === 'LAMA' ? 'primary' : ''}" id="fGpsPakai" style="height:32px" ${bisaPakai ? '' : 'disabled'}>${FM.koordSumber === 'GPS' ? 'Perbarui' : 'Pakai'} lokasi HP sekarang${g.acc != null ? ' (±' + g.acc + ' m)' : ''}</button>` : ''}
+      ${lama && FM.koordSumber !== 'LAMA' ? '<button type="button" class="btn" id="fGpsLama" style="height:32px">Kembalikan titik lama</button>' : ''}
+      ${man ? '<button type="button" class="btn" id="fGpsAuto" style="height:32px">Batal ketik manual</button>' : '<button type="button" class="btn" id="fGpsManual" style="height:32px">Ketik manual</button>'}
+      ${FM.lat != null ? `<a class="btn" style="height:32px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(FM.lat + ',' + FM.lng)}">Cek di peta</a>` : ''}</div>`;
 }
 function tampilGps() {
   const b = $('#fGpsBox'); if (!b) return;
   const a = document.activeElement;
-  if (a && (a.id === 'fLat' || a.id === 'fLng') && FM && FM.gpsManual) return;   // jangan ganggu saat mengetik
+  if (a && (a.id === 'fLat' || a.id === 'fLng') && FM && FM.koordSumber === 'MANUAL') return;   // jangan ganggu saat mengetik
   b.innerHTML = gpsHtml();
 }
+function kembaliLama() { FM.lat = FM.koordLama.lat; FM.lng = FM.koordLama.lng; FM.koordSumber = 'LAMA'; FM.gpsAcc = null; }
 document.addEventListener('click', async e => {
-  if (e.target.id === 'fGpsManual') {
-    const ya = await tanya('Ubah koordinat manual?', 'Koordinat dari GPS HP biasanya paling tepat. Mengetik sendiri berisiko <b>titik gardu salah di peta</b> dan menyulitkan petugas lain mencarinya.<br><br>Ubah hanya bila GPS tidak bisa terkunci atau Anda yakin koordinatnya benar. Perubahan ini dicatat.', 'Saya mengerti, ubah');
+  if (!FM) return;
+  const id = e.target.id;
+  if (id === 'fGpsManual') {
+    const ya = await tanya('Ketik koordinat manual?', 'Koordinat dari GPS HP biasanya paling tepat. Mengetik sendiri berisiko <b>titik gardu salah di peta</b> dan menyulitkan petugas lain mencarinya.<br><br>Ketik hanya bila GPS tidak bisa terkunci atau Anda yakin koordinatnya benar. Titik ini dicatat sebagai titik manual.', 'Saya mengerti, ketik');
     if (!ya || !FM) return;
-    FM.gpsManual = true; saveDraft(); tampilGps(); const i = $('#fLat'); if (i) i.focus();
-  } else if (e.target.id === 'fGpsAuto' && FM) {
-    FM.gpsManual = false; FM.gpsAcc = null; saveDraft(); mulaiGps();
+    FM.koordSumber = 'MANUAL'; FM.gpsManual = true; saveDraft(); tampilGps(); const i = $('#fLat'); if (i) i.focus();
+  } else if (id === 'fGpsAuto') {
+    FM.gpsManual = false; FM.gpsAcc = null;
+    if (FM.koordLama) kembaliLama(); else { FM.koordSumber = ''; FM.lat = FM.lng = null; }
+    saveDraft(); mulaiGps();
+  } else if (id === 'fGpsLama') {
+    kembaliLama(); saveDraft(); tampilGps();
+  } else if (id === 'fGpsPakai') {
+    const g = gpsState; if (g.lat == null) return;
+    if (g.st !== 'kunci' && !await tanya('Akurasi GPS masih rendah', 'Akurasi GPS HP saat ini ±' + g.acc + ' m. Titik bisa meleset. Tunggu sampai terkunci (di bawah ' + GPS_KUNCI_M + ' m) atau tetap pakai?', 'Tetap pakai', { bahaya: false })) return;
+    FM.lat = g.lat; FM.lng = g.lng; FM.gpsAcc = g.acc; FM.gpsT = Date.now(); FM.koordSumber = 'GPS'; saveDraft(); tampilGps();
   }
 });
 document.addEventListener('input', e => {
-  if (!FM || !FM.gpsManual || (e.target.id !== 'fLat' && e.target.id !== 'fLng')) return;
+  if (!FM || FM.koordSumber !== 'MANUAL' || (e.target.id !== 'fLat' && e.target.id !== 'fLng')) return;
   const v = parseFloat(String(e.target.value).replace(',', '.'));
   FM[e.target.id === 'fLat' ? 'lat' : 'lng'] = isFinite(v) ? v : null; saveDraft();
 });
@@ -1035,8 +1101,25 @@ function cellHtml(key, label, color, wajibFoto, value) {
   </div>`;
 }
 
+const STATUS_G = [['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TANPA TRAFO', 'Tanpa trafo (ompong)']];
+const STATUS_G_INFO = { 'BELUM AKTIF': 'Gardu sudah terpasang tetapi belum bertegangan: pengukuran arus & tegangan tidak diisi. Kondisi fisik tetap diperiksa.', 'TANPA TRAFO': 'Gardu tanpa trafo (ompong): pengukuran dan pertanyaan trafo dilewati, daya dicatat OMPONG. Pertanyaan kondisi lain boleh dikosongkan bila tidak ada.' };
+const ompong = () => FM.statusGardu === 'TANPA TRAFO';
+const ukurAktif = () => FM.statusGardu === 'AKTIF';
+/* Pertanyaan yang tampil untuk petugas (sesuai Pengaturan & status gardu) */
+function pertanyaanTampil() { return (S.pertanyaan || []).filter(q => q.aktif !== false && !(ompong() && q.grup === 'Trafo')); }
+function wajibQ(q) { return q.grup === 'aset' || (!!q.wajib && !ompong()); }
+function opsiTampil(q, sel) { return (q.opsi || []).filter(o => !(q.nonaktif || []).includes(o) || sel.includes(o)); }
+/* Data aset wajib lengkap (kepemilikan boleh kosong = PLN) */
+function asetWajib() { return [['alamat', 'Alamat'], ['penyulang', 'Penyulang']].concat(ompong() ? [] : [['merk', 'Merk trafo'], ['daya', 'Daya trafo (kVA)'], ['tap', 'Tap trafo']]); }
+function asetKurang() {
+  const a = asetWajib().filter(([k]) => !String(FM.aset[k] || '').trim() || (k === 'daya' && !readNum(FM.aset[k]))).map(x => x[1]);
+  return a.concat(pertanyaanTampil().filter(q => q.grup === 'aset' && !FM.jawaban[q.key]).map(q => q.label));
+}
+function asetJudul() { const k = asetKurang(); return 'Data aset' + (k.length ? ` <span class="st-over" style="font-weight:600">· ${k.length} belum diisi (wajib lengkap)</span>` : ' <span class="st-normal" style="font-weight:600">· lengkap</span>'); }
+function penyulangPilihan() { const a = (S.penyulangDaftar || []).slice(); const c = String(FM.aset.penyulang || '').trim(); if (c && !a.some(x => norm(x) === norm(c))) a.unshift(c); return a; }
+const body_q = sel => document.querySelectorAll('#inputBody ' + sel);
 function renderForm(fromDraft) {
-  const d = FM.gardu, Q = S.pertanyaan || [];
+  const d = FM.gardu, Q = pertanyaanTampil();
   const jaw0 = (d.kondisi && d.kondisi.jawaban) || {};
   const jurNames = ['Jurusan 1 · kiri', 'Jurusan 2 · tengah', 'Jurusan 3 · kanan'];
   const nJur = FM.j.filter(Boolean).length, jU = jurUtama();
@@ -1052,8 +1135,8 @@ function renderForm(fromDraft) {
     if (q.tipe === 'angka') return `<div class="q" data-q="${q.key}"><div class="ql"><span>${esc(q.label)}</span>${last}</div>
       <input type="text" inputmode="decimal" data-qval="${q.key}" value="${esc(cur)}" placeholder="${esc(q.info || '')}" style="width:100%;height:40px;border:1px solid var(--border);border-radius:10px;padding:0 10px;background:var(--surface)"></div>`;
     const sel = q.tipe === 'multi' ? cur.split(',').map(s => s.trim()).filter(Boolean) : [cur];
-    return `<div class="q" data-q="${q.key}"><div class="ql"><span>${esc(q.label)}${q.wajib ? ' *' : ''}</span>${last}</div>
-      <div class="opts">${q.opsi.map(o => `<button type="button" class="opt ${sel.includes(o) ? 'on' : ''}" data-opt="${q.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+    return `<div class="q" data-q="${q.key}"><div class="ql"><span>${esc(q.label)}${wajibQ(q) ? ' *' : ''}</span>${last}</div>
+      <div class="opts">${opsiTampil(q, sel).map(o => `<button type="button" class="opt ${sel.includes(o) ? 'on' : ''}" data-opt="${q.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   };
   const jenis = jenisDari(FM.waktu);
   $('#inputBody').innerHTML = `<div class="form-wrap">
@@ -1065,13 +1148,16 @@ function renderForm(fromDraft) {
       </div>
       <div class="row2 stack-hp" style="margin-top:12px">
         <div class="field"><label>Tanggal & jam ukur</label><input type="datetime-local" id="fWaktu" value="${esc(FM.waktu)}"></div>
-        <div class="field"><label>Petugas *</label><input id="fPetugas" list="dlPetugas" value="${esc(FM.petugas)}" placeholder="Nama petugas"><datalist id="dlPetugas"><option>Laoli & Lase</option><option>Lainnya</option></datalist></div>
+        <div class="field"><label>Petugas *</label><input id="fPetugas" list="dlPetugas" value="${esc(FM.petugas)}" placeholder="Nama petugas"><datalist id="dlPetugas">${(S.petugasDaftar || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
       </div>
       <div class="muted" style="font-size:12px">WBP otomatis bila jam 18:00–22:00.</div>
+      <div class="field" style="margin-top:10px"><label>Status gardu *</label><div class="opts">${STATUS_G.map(([v, l]) => `<button type="button" class="opt ${FM.statusGardu === v ? 'on' : ''}" data-stg="${v}">${l}</button>`).join('')}</div>
+        ${STATUS_G_INFO[FM.statusGardu] ? `<small class="muted">${STATUS_G_INFO[FM.statusGardu]}</small>` : ''}</div>
+      ${FM.kodeOtomatis ? `<div class="field"><label>Kode ${esc(d.kode)} di lapangan *</label><div class="opts"><button type="button" class="opt ${FM.kodeTertulis === true ? 'on' : ''}" data-ktulis="1">Sudah ditulis</button><button type="button" class="opt ${FM.kodeTertulis === false ? 'on' : ''}" data-ktulis="0">Belum tertulis</button></div><small class="muted">Kode dibuat otomatis (nomor tertinggi + 1).</small></div>` : ''}
       <div class="gps-box" id="fGpsBox">${gpsHtml()}</div>
     </div>
 
-    <div class="card">
+    ${ukurAktif() ? `<div class="card">
       <h3>Pengukuran arus (A)</h3>
       <p class="sub">Isi jurusan yang ada (kiri, tengah, atau kanan). <b>Minimal satu jurusan lengkap R, S, T, N dengan foto.</b> Tekan <b>Foto</b> pada layar tang ampere, angka akan terisi otomatis${S.config && S.config.ocr ? '' : ' (baca angka belum aktif, ketik angkanya)'}. Periksa lalu perbaiki bila keliru.</p>
       ${[0, 1, 2].map(ji => FM.j[ji] ? jurBlock(ji) : '').join('')}
@@ -1089,12 +1175,12 @@ function renderForm(fromDraft) {
     <div class="card">
       <h3>Hasil hitung</h3>
       <div id="fHasil"></div>
-    </div>
+    </div>` : `<div class="card"><h3>Pengukuran</h3><p class="sub" style="margin:0">Tidak diisi karena gardu <b>${FM.statusGardu === 'TANPA TRAFO' ? 'tanpa trafo (ompong)' : 'belum aktif'}</b>. Ubah status gardu di atas bila keliru.</p></div>`}
 
     <div class="card">
       <h3>Foto gardu</h3>
       <div class="photo-slots">
-        ${[['fotoFull', 'Gardu penuh *'], ['fotoPhbtr', 'Dalam PHBTR *'], ['fotoKelainan', 'Kelainan']].map(([k, l]) => {
+        ${[['fotoFull', 'Gardu penuh *'], ['fotoPhbtr', 'Dalam PHBTR' + (ompong() ? '' : ' *')], ['fotoKelainan', 'Kelainan']].map(([k, l]) => {
           const f = FM.foto[k] || {}; const has = f.url || f.local;
           return `<div class="cell" data-cell="${k}"><div class="ph" style="background:var(--brand)">${l}</div>
             <button type="button" class="cam" data-cam="${k}">${has ? `<img src="${esc(f.local || f.url)}" alt="">` : '<span>+ Foto</span>'}</button><div class="st" data-st="${k}">${esc(f.status || '')}</div></div>`;
@@ -1109,13 +1195,14 @@ function renderForm(fromDraft) {
       <div class="field" style="margin-top:12px"><label>Catatan</label><textarea id="fCatatan" placeholder="Temuan lain, tindakan yang dilakukan…">${esc(FM.catatan)}</textarea></div>
     </div>
 
-    <details class="card" ${FM.baru ? 'open' : ''} id="fAsetBox">
-      <summary style="cursor:pointer;font-weight:700">${FM.baru ? 'Data gardu baru (penyulang, daya, alamat wajib)' : 'Data aset (terisi otomatis, ubah jika berbeda)'}</summary>
+    <details class="card" ${FM.baru || asetKurang().length ? 'open' : ''} id="fAsetBox">
+      <summary style="cursor:pointer;font-weight:700" id="fAsetJudul">${asetJudul()}</summary>
       <div class="row2" style="margin-top:10px">
-        ${[['alamat', 'Alamat' + (FM.baru ? ' *' : '')], ['penyulang', 'Penyulang' + (FM.baru ? ' *' : '')], ['merk', 'Merk trafo'], ['daya', 'Daya trafo (kVA)' + (FM.baru ? ' *' : '')], ['tap', 'Tap trafo'], ['kepemilikan', 'Kepemilikan (kosong bila PLN)']].map(([k, l]) =>
-          `<div class="field" data-asetf="${k}"><label>${l}</label><input data-aset="${k}" value="${esc(FM.aset[k] == null ? '' : FM.aset[k])}" ${k === 'penyulang' ? 'list="dlPeny"' : ''} ${k === 'daya' ? 'inputmode="decimal"' : ''}></div>`).join('')}
-        <datalist id="dlPeny">${[...new Set(S.items.map(x => x.penyulang).filter(x => x && x !== '-'))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+        ${asetWajib().map(([k, l]) => [k, l + ' *']).concat([['kepemilikan', 'Kepemilikan (kosong bila PLN)']]).map(([k, l]) => k === 'penyulang'
+          ? `<div class="field" data-asetf="${k}"><label>${l}</label><select data-aset="penyulang"><option value="">Pilih penyulang</option>${penyulangPilihan().map(x => `<option ${norm(x) === norm(FM.aset.penyulang) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`
+          : `<div class="field" data-asetf="${k}"><label>${l}</label><input data-aset="${k}" value="${esc(FM.aset[k] == null ? '' : FM.aset[k])}" ${k === 'daya' ? 'inputmode="decimal"' : ''}></div>`).join('')}
       </div>
+      ${ompong() ? '<p class="muted" style="font-size:12px;margin:0 0 6px">Tanpa trafo: merk, daya, dan tap tidak diisi. Daya dicatat OMPONG.</p>' : ''}
       ${Q.filter(q => q.grup === 'aset').map(qHtml).join('')}
     </details>
 
@@ -1146,6 +1233,7 @@ function hitungLokal() {
 }
 
 function updateHasil() {
+  if (!$('#fHasil')) return;
   const h = hitungLokal();
   const st = h.persen == null ? 'nodata' : h.persen > S.limits.overload ? 'over' : h.persen < S.limits.underload ? 'under' : 'normal';
   $('#fHasil').innerHTML = `
@@ -1243,6 +1331,10 @@ function setVal(key, n) {
 fileInput.addEventListener('change', () => { const f = fileInput.files[0]; if (f && camTarget) handlePhoto(camTarget, f); fileInput.value = ''; });
 
 $('#inputBody').addEventListener('click', e => {
+  const stg = e.target.closest('[data-stg]');
+  if (stg) { FM.statusGardu = stg.dataset.stg; if (FM.statusGardu === 'AKTIF' && !FM.j.some(Boolean)) FM.j[0] = [null, null, null, null]; const y = window.scrollY; renderForm(false); window.scrollTo(0, y); saveDraft(); return; }
+  const kt = e.target.closest('[data-ktulis]');
+  if (kt) { FM.kodeTertulis = kt.dataset.ktulis === '1'; body_q('[data-ktulis]').forEach(b => b.classList.toggle('on', b === kt)); saveDraft(); return; }
   const cam = e.target.closest('[data-cam]');
   if (cam) { camTarget = cam.dataset.cam; fileInput.click(); return; }
   const skip = e.target.closest('[data-skip]');
@@ -1260,6 +1352,7 @@ $('#inputBody').addEventListener('click', e => {
     const cur = q.tipe === 'multi' ? FM.jawaban[q.key].split(', ') : [FM.jawaban[q.key]];
     wrap.querySelectorAll('.opt').forEach(b => b.classList.toggle('on', cur.includes(b.dataset.v)));
     wrap.classList.remove('err');
+    if (q.grup === 'aset') { const aj = $('#fAsetJudul'); if (aj) aj.innerHTML = asetJudul(); }
     saveDraft(); return;
   }
   const ntb = e.target.closest('[data-nt]');
@@ -1274,7 +1367,7 @@ $('#inputBody').addEventListener('click', e => {
     hapusJur(i); return;
   }
   if (e.target.id === 'fSemuaNormal') {
-    (S.pertanyaan || []).filter(q => q.grup !== 'aset' && q.tipe !== 'angka').forEach(q => { FM.jawaban[q.key] = q.opsi[0]; });
+    pertanyaanTampil().filter(q => q.grup !== 'aset' && q.tipe !== 'angka').forEach(q => { const o = opsiTampil(q, []); if (o.length) FM.jawaban[q.key] = o[0]; });
     renderForm(false); saveDraft();
   }
 });
@@ -1282,7 +1375,7 @@ $('#inputBody').addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.val) { t.dataset.auto = '0'; t.classList.remove('ocr'); setVal(t.dataset.val, readNum(t.value)); updateHasil(); }
   else if (t.dataset.qval) FM.jawaban[t.dataset.qval] = t.value.trim();
-  else if (t.dataset.aset) { FM.aset[t.dataset.aset] = t.value; if (t.dataset.aset === 'daya') updateHasil(); }
+  else if (t.dataset.aset) { FM.aset[t.dataset.aset] = t.value; if (t.dataset.aset === 'daya') updateHasil(); const aj = $('#fAsetJudul'); if (aj) aj.innerHTML = asetJudul(); t.closest('.field').classList.remove('err'); }
   else if (t.id === 'fWaktu') { FM.waktu = t.value; const j = jenisDari(t.value); const b = $('#fJenis'); b.textContent = j; b.style.background = `var(${j === 'WBP' ? '--series-2' : '--series-1'})`; }
   else if (t.id === 'fPetugas') FM.petugas = t.value;
   else if (t.id === 'fCatatan') FM.catatan = t.value;
@@ -1302,11 +1395,12 @@ function validasi() {
   document.querySelectorAll('.cell.err, .q.err, .field.err').forEach(x => x.classList.remove('err'));
   const mark = sel => { const x = document.querySelector(sel); if (x) x.classList.add('err'); };
   if (!FM.petugas.trim()) err.push('Nama petugas belum diisi.');
-  if (FM.baru) [['penyulang', 'Penyulang'], ['daya', 'Daya trafo (kVA)'], ['alamat', 'Alamat']].forEach(([k, l]) => {
-    if (!String(FM.aset[k] || '').trim() || (k === 'daya' && !readNum(FM.aset[k]))) { err.push(l + ' gardu baru belum diisi.'); mark(`[data-asetf="${k}"]`); const b = $('#fAsetBox'); if (b) b.open = true; } });
+  if (FM.kodeOtomatis && FM.kodeTertulis == null) err.push('Pilih apakah kode ' + FM.kode + ' sudah ditulis di gardu.');
+  asetWajib().forEach(([k, l]) => {
+    if (!String(FM.aset[k] || '').trim() || (k === 'daya' && !readNum(FM.aset[k]))) { err.push('Data aset: ' + l + ' belum diisi.'); mark(`[data-asetf="${k}"]`); const b = $('#fAsetBox'); if (b) b.open = true; } });
   const jN = ['kiri', 'tengah', 'kanan'];
-  const ada = [0, 1, 2].filter(ji => FM.j[ji]);
-  if (!ada.length) err.push('Isi minimal satu jurusan.');
+  const ada = ukurAktif() ? [0, 1, 2].filter(ji => FM.j[ji]) : [];
+  if (ukurAktif() && !ada.length) err.push('Isi minimal satu jurusan.');
   ada.forEach(ji => {
     FORM_FASA.slice(0, 3).forEach((f, i) => { if (FM.j[ji][i] == null) { err.push('Jurusan ' + jN[ji] + ' fasa ' + f + ' belum diisi (atau hapus jurusan itu).'); mark(`[data-cell="j${ji + 1}${f.toLowerCase()}"]`); } });
     const ntv = ntJur(ji); if (ntv.some(x => x == null)) { err.push('Rating NT-Fuse jurusan ' + jN[ji] + ' fasa ' + ['R', 'S', 'T'].filter((f, k) => ntv[k] == null).join(', ') + ' belum dipilih.'); mark(`[data-ntbox="${ji}"]`); }
@@ -1319,10 +1413,10 @@ function validasi() {
     err.unshift('Minimal satu jurusan (kiri, tengah, atau kanan) harus lengkap R, S, T, N' + (FOTO_WAJIB.j1 ? ' beserta fotonya' : '') + '. Yang paling dekat: jurusan ' + jN[best] + '.');
     FORM_FASA.forEach(f => { const k = 'j' + (best + 1) + f.toLowerCase(); if (FM.j[best][FORM_FASA.indexOf(f)] == null || (FOTO_WAJIB.j1 && !fotoAda(k))) mark(`[data-cell="${k}"]`); });
   }
-  ['rn', 'sn', 'tn'].forEach((k, i) => { if (FM.v[i] == null) { err.push('Tegangan ' + k.toUpperCase() + ' belum diisi.'); mark(`[data-cell="v${k}"]`); } if (FOTO_WAJIB.v && !fotoAda('v' + k)) { err.push('Foto tegangan ' + k.toUpperCase() + ' belum ada.'); mark(`[data-cell="v${k}"]`); } });
-  ['fotoFull', 'fotoPhbtr'].forEach(k => { if (FOTO_WAJIB[k] && !fotoAda(k)) { err.push((k === 'fotoFull' ? 'Foto gardu penuh' : 'Foto dalam PHBTR') + ' belum ada.'); mark(`[data-cell="${k}"]`); } });
-  (S.pertanyaan || []).filter(q => q.wajib && !FM.jawaban[q.key]).forEach(q => { err.push(q.label + ' belum dipilih.'); mark(`[data-q="${q.key}"]`); });
-  if (FM.lat == null || FM.lng == null) { if (FM.baru || FM.gpsManual) { err.push('Koordinat belum ada. Tunggu GPS terkunci atau isi manual.'); mark('#fGpsBox'); } }
+  if (ukurAktif()) ['rn', 'sn', 'tn'].forEach((k, i) => { if (FM.v[i] == null) { err.push('Tegangan ' + k.toUpperCase() + ' belum diisi.'); mark(`[data-cell="v${k}"]`); } if (FOTO_WAJIB.v && !fotoAda('v' + k)) { err.push('Foto tegangan ' + k.toUpperCase() + ' belum ada.'); mark(`[data-cell="v${k}"]`); } });
+  ['fotoFull'].concat(ompong() ? [] : ['fotoPhbtr']).forEach(k => { if (FOTO_WAJIB[k] && !fotoAda(k)) { err.push((k === 'fotoFull' ? 'Foto gardu penuh' : 'Foto dalam PHBTR') + ' belum ada.'); mark(`[data-cell="${k}"]`); } });
+  pertanyaanTampil().filter(q => wajibQ(q) && !FM.jawaban[q.key]).forEach(q => { err.push((q.grup === 'aset' ? 'Data aset: ' : '') + q.label + ' belum dipilih.'); mark(`[data-q="${q.key}"]`); if (q.grup === 'aset') { const b = $('#fAsetBox'); if (b) b.open = true; } });
+  if (FM.lat == null || FM.lng == null) { err.push('Titik lokasi belum ada. Tunggu GPS HP terkunci atau ketik manual.'); mark('#fGpsBox'); }
   else if (FM.lat < -1 || FM.lat > 3 || FM.lng < 96 || FM.lng > 99) { err.push('Koordinat ' + FM.lat + ', ' + FM.lng + ' di luar wilayah Nias. Periksa lagi.'); mark('#fGpsBox'); }
   if (Object.values(FM.foto).some(f => f.status && /mengunggah|memproses/.test(f.status))) err.push('Tunggu, masih ada foto yang sedang diunggah.');
   return err;
@@ -1344,12 +1438,14 @@ async function simpanForm(tunda) {
     fotoIds: Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => f.id).map(([k, f]) => [k, f.id])),
     fotoLocal: Object.fromEntries(Object.entries(FM.foto).filter(([, f]) => !f.id && f.local).map(([k, f]) => [k, f.local])),
     data: {
-      kode: FM.kode, baru: !!FM.baru, waktu: new Date(FM.waktu).toISOString(), petugas: FM.petugas, jurusan: FM.j, tegangan: FM.v,
-      jawaban: FM.jawaban, catatan: FM.catatan, lat: FM.lat, lng: FM.lng, nt: [0, 1, 2].map(i => FM.j[i] ? ntJur(i) : null), gpsManual: !!FM.gpsManual, gpsAkurasi: FM.gpsAcc || null,
+      kode: FM.kode, baru: !!FM.baru, waktu: new Date(FM.waktu).toISOString(), petugas: FM.petugas, jurusan: ukurAktif() ? FM.j : [null, null, null], tegangan: ukurAktif() ? FM.v : [null, null, null, null],
+      jawaban: Object.fromEntries(pertanyaanTampil().filter(q => FM.jawaban[q.key]).map(q => [q.key, FM.jawaban[q.key]])), catatan: FM.catatan, lat: FM.lat, lng: FM.lng,
+      nt: ukurAktif() ? [0, 1, 2].map(i => FM.j[i] ? ntJur(i) : null) : null, gpsManual: FM.koordSumber === 'MANUAL', gpsAkurasi: FM.koordSumber === 'GPS' ? FM.gpsAcc || null : null,
+      koordSumber: FM.koordSumber || '', statusGardu: FM.statusGardu || 'AKTIF', kodeOtomatis: !!FM.kodeOtomatis, kodeTertulis: FM.kodeOtomatis ? FM.kodeTertulis !== false : null,
       alamat: FM.aset.alamat, merk: FM.aset.merk, tap: FM.aset.tap, daya: FM.aset.daya, penyulang: FM.aset.penyulang, kepemilikan: FM.aset.kepemilikan, idKirim: FM.idKirim
     }
   };
-  const kodeF = FM.kode;
+  const kodeF = FM.kode, otomatis = !!FM.kodeOtomatis, tertulis = FM.kodeTertulis !== false, stG = FM.statusGardu || 'AKTIF';
   const selesai = html => { localStorage.removeItem(draftKey(kodeF)); delete S.detailCache[norm(kodeF)]; S.baruOk = null; FM = null; stopGps(); $('#stickySave').classList.remove('show'); $('#inputBody').innerHTML = html; window.scrollTo(0, 0); };
   if (tunda) {
     try { await ANTRI.put(item); }
@@ -1372,8 +1468,9 @@ async function simpanForm(tunda) {
     cekAntrian();
     const h = r.hasil;
     selesai(`<div class="form-wrap"><div class="card" style="text-align:center">
-      <div style="font-size:42px">✓</div><h3>Inspeksi ${esc(r.kode)} tersimpan (${r.jenis})</h3>
-      <p class="sub">Beban ${fmt(h.kva, 1)} kVA · ${h.persen == null ? '–' : fmt(h.persen, 1) + '%'} · unbalance ${fmt(h.unbalance, 1)}%</p>
+      <div style="font-size:42px">✓</div><h3>Inspeksi ${esc(r.kode)} tersimpan${stG === 'AKTIF' ? ' (' + r.jenis + ')' : ''}</h3>
+      ${otomatis ? `<div class="kode-baru"><small>Kode gardu ${r.kodeBerubah ? '(diganti karena ' + esc(r.kodeBerubah) + ' sudah dipakai petugas lain)' : ''}</small><b>${esc(r.kode)}</b><small>${tertulis ? (r.kodeBerubah ? '<b class="st-over">Perbaiki tulisan di gardu menjadi ' + esc(r.kode) + '</b>' : 'Sudah ditulis di gardu') : 'Belum tertulis di lapangan, dicatat untuk ditulis kemudian'}</small></div>` : ''}
+      <p class="sub">${stG === 'AKTIF' ? `Beban ${fmt(h.kva, 1)} kVA · ${h.persen == null ? '–' : fmt(h.persen, 1) + '%'} · unbalance ${fmt(h.unbalance, 1)}%` : stG === 'BELUM AKTIF' ? 'Status: baru, belum aktif' : 'Status: tanpa trafo (ompong)'}</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <a class="btn primary no-petugas" href="#/gardu/${encodeURIComponent(r.kode)}">Lihat gardu</a>
         <a class="btn" href="#/input">Inspeksi gardu lain</a>
@@ -1484,21 +1581,191 @@ setInterval(() => { if (navigator.onLine) prosesAntrian(); }, 60000);
 /* Inspeksi terkirim: perbarui daftar di HP (jawaban terakhir, gardu baru) tanpa memuat ulang */
 function catatLokal(data, r) {
   try {
-    const k = norm(data.kode);
+    const k = norm((r && r.kode) || data.kode);
     let it = S.byCode[k] || S.byCode[normNol(k)];
     if (!it) { it = { kode: (r && r.kode) || formatKode(data.kode), kodeAlias: [k], namaGardu: (r && r.kode) || data.kode, alamat: data.alamat || '-', merk: data.merk || '-', kapasitasKva: readNum(data.daya), penyulang: data.penyulang || '-', jawaban: {} }; S.items.push(it); S.byCode[k] = S.byCode[normNol(k)] = it; }
     const baru = Object.fromEntries(Object.entries(data.jawaban || {}).filter(([, v]) => v));
     it.jawaban = Object.assign({}, it.jawaban, baru); it.jawabanLokal = Object.assign({}, it.jawabanLokal, baru);
     if (data.tap) it.tap = data.tap; if (data.kepemilikan) it.kepemilikan = data.kepemilikan;
+    if (data.statusGardu) it.statusGardu = data.statusGardu;
+    if (data.lat != null && data.lng != null) { it.lat = data.lat; it.lng = data.lng; }
+    ['alamat', 'merk', 'penyulang'].forEach(f => { if (data[f]) it[f] = data[f]; }); if (readNum(data.daya)) it.kapasitasKva = readNum(data.daya);
+    if (r && r.kodeBerubah) toast('Kode ' + r.kodeBerubah + ' sudah dipakai. Gardu didaftarkan sebagai ' + r.kode + '.');
     delete S.detailCache[k];
   } catch (e) {}
 }
+
+/* =====================================================
+   GARDU TANPA KODE: kode otomatis = nomor tertinggi per awalan + 1
+   (HG 123, 124, 125, 129 -> HG 130). Server memeriksa lagi saat simpan,
+   bila sudah dipakai petugas lain diberi nomor berikutnya.
+   ===================================================== */
+function awalanKode(k) { const m = norm(k).match(/^([A-Z]+)\d+$/); return m ? m[1] : ''; }
+function daftarAwalan() {
+  const n = {};
+  S.items.forEach(it => { const a = awalanKode(it.kode); if (a) n[a] = (n[a] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b)).map(a => ({ a, n: n[a] }));
+}
+function saranKode(awalan, tambahan) {
+  const pakai = new Set(); let mx = 0;
+  S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => pakai.add(normNol(c))));
+  (tambahan || []).forEach(c => pakai.add(normNol(c)));
+  pakai.forEach(c => { const m = c.match(/^([A-Z]+)(\d+)$/); if (m && m[1] === awalan) mx = Math.max(mx, +m[2]); });
+  let n = mx + 1; while (pakai.has(normNol(awalan + n))) n++;
+  return { kode: awalan + ' ' + String(n).padStart(3, '0'), tertinggi: mx ? awalan + ' ' + String(mx).padStart(3, '0') : '' };
+}
+function jarakM(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; }
+async function showBaru() {
+  const body = $('#inputBody');
+  let antri = []; try { antri = (await ANTRI.all()).map(x => x.data && x.data.kode).filter(Boolean); } catch (e) {}
+  const aw = daftarAwalan();
+  const B = S.baruDraft = S.baruDraft || { awalan: (aw[0] || {}).a || 'GS', tertulis: null, terdekat: '' };
+  const gambar = () => {
+    const sk = saranKode(B.awalan, antri);
+    B.kode = sk.kode;
+    body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Daftarkan gardu tanpa kode</h3>
+      <p class="sub">Untuk gardu yang di lapangan belum ada nomornya, atau nomornya tidak terbaca. Aplikasi memberi nomor baru setelah nomor tertinggi yang sudah ada (bukan mengisi nomor yang terlewat).</p>
+      <div class="field"><label>Awalan kode</label><select id="bAwalan">${aw.map(x => `<option value="${x.a}" ${x.a === B.awalan ? 'selected' : ''}>${x.a}${x.a === B.terdekat ? ' · terdekat dari lokasi Anda' : ''} (${x.n} gardu)</option>`).join('')}</select>
+        <small class="muted" id="bInfoLok">${B.terdekat ? 'Awalan dipilih dari gardu terdekat.' : 'Mencari gardu terdekat dari lokasi HP…'}</small></div>
+      <div class="kode-baru"><small>Kode baru</small><b id="bKode">${esc(sk.kode)}</b><small>${sk.tertinggi ? 'Nomor tertinggi saat ini: ' + esc(sk.tertinggi) : 'Belum ada gardu dengan awalan ini'}</small></div>
+      <div class="q" style="border:0;padding:0"><div class="ql"><span>Apakah kode ini sudah ditulis di gardu? *</span></div>
+        <div class="opts"><button type="button" class="opt ${B.tertulis === true ? 'on' : ''}" data-btulis="1">Sudah saya tulis</button><button type="button" class="opt ${B.tertulis === false ? 'on' : ''}" data-btulis="0">Belum bisa ditulis (tidak bawa alat)</button></div>
+        <small class="muted">Bila belum ditulis, gardu tetap terdaftar dan dicatat "kode belum tertulis" supaya bisa ditulis pada kunjungan berikutnya.</small></div>
+      <button class="btn primary" id="bLanjut" style="width:100%;justify-content:center;height:44px;margin-top:12px">Lanjut isi inspeksi ${esc(sk.kode)}</button>
+      <p class="muted" style="font-size:12px;margin-top:8px">Bila nomor ini keburu dipakai petugas lain, server otomatis memberi nomor berikutnya dan menampilkannya setelah simpan.</p>
+      <a class="btn" href="#/input" style="margin-top:4px">Kembali</a></div></div>`;
+    $('#bAwalan').onchange = e => { B.awalan = e.target.value; gambar(); };
+    body.querySelectorAll('[data-btulis]').forEach(b => b.onclick = () => { B.tertulis = b.dataset.btulis === '1'; gambar(); });
+    $('#bLanjut').onclick = () => {
+      if (B.tertulis == null) return toast('Pilih dulu: kode sudah ditulis atau belum');
+      S.baruOk = norm(B.kode); S.baruInfo = { kode: B.kode, kodeOtomatis: true, kodeTertulis: B.tertulis };
+      S.baruDraft = null; go('#/input/' + encodeURIComponent(B.kode));
+    };
+  };
+  gambar();
+  if (!B.terdekat && navigator.geolocation) navigator.geolocation.getCurrentPosition(p => {
+    let best = null;
+    S.items.forEach(it => { if (it.lat == null || !awalanKode(it.kode)) return; const dd = jarakM(p.coords.latitude, p.coords.longitude, it.lat, it.lng); if (!best || dd < best.d) best = { d: dd, a: awalanKode(it.kode), k: it.kode }; });
+    if (best && location.hash.startsWith('#/baru')) { B.terdekat = best.a; if (B.tertulis == null) B.awalan = best.a; gambar(); const i = $('#bInfoLok'); if (i) i.textContent = 'Gardu terdekat: ' + best.k + ' (±' + fmt(best.d) + ' m).'; }
+  }, () => { const i = $('#bInfoLok'); if (i) i.textContent = 'Lokasi HP tidak tersedia, pilih awalan secara manual.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+
+/* =====================================================
+   PENGATURAN (admin): daftar penyulang, nama petugas, pertanyaan kondisi.
+   Disimpan di sheet 'PENGATURAN FORM' lewat FormInspeksi.gs; dashboard ikut membacanya.
+   ===================================================== */
+let PG = null;
+function showPengaturan() {
+  const body = $('#inputBody');
+  if (PERAN !== 'admin') { body.innerHTML = '<div class="form-wrap"><div class="card empty">Halaman Pengaturan hanya untuk PIN admin.<br><br><a class="btn" href="#/input">Kembali ke form</a></div></div>'; return; }
+  if (!PAKAI_API_FORM) { body.innerHTML = '<div class="form-wrap"><div class="card empty">Pengaturan memerlukan FORM_API_URL (proyek Form Inspeksi) diisi di inspeksi.html.</div></div>'; return; }
+  if (!PG) PG = { pertanyaan: JSON.parse(JSON.stringify((S.pertanyaan || []).map(q => ({ key: q.key, label: q.label, tipe: q.tipe, grup: q.grup, wajib: !!q.wajib, aktif: q.aktif !== false, opsi: (q.opsi || []).slice(), nonaktif: (q.nonaktif || []).slice(), prio: Object.assign({}, q.prio || {}), info: q.info || '', bawaan: q.bawaan, opsiBawaan: q.opsiBawaan || [] })))),
+    penyulang: (S.penyulangDaftar || []).slice(), petugas: (S.petugasDaftar || []).slice(), buka: {}, ubah: false };
+  gambarPengaturan();
+}
+function pgGrup() { return [...new Set(PG.pertanyaan.map(q => q.grup).filter(Boolean))]; }
+function chipList(nama, arr) {
+  return `<div class="pg-chips">${arr.map((x, i) => `<span class="pg-chip">${esc(x)}<button type="button" data-pdel="${nama}" data-i="${i}" title="Hapus">×</button></span>`).join('') || '<span class="muted">Belum ada</span>'}</div>
+    <div class="pg-add"><input data-pinput="${nama}" placeholder="${nama === 'penyulang' ? 'contoh GST.03' : 'contoh Laoli & Lase'}"><button type="button" class="btn" data-padd="${nama}">Tambah</button></div>`;
+}
+function qEditor(q, i) {
+  const n = PG.pertanyaan.length;
+  const badge = (q.aktif ? '' : '<span class="pg-b off">disembunyikan</span>') + (q.wajib ? '<span class="pg-b">wajib</span>' : '') + (q.bawaan ? '' : '<span class="pg-b new">baru</span>');
+  return `<details class="pg-q" ${PG.buka[q.key || i] ? 'open' : ''} data-pq="${i}"><summary><span class="pg-ord"><button type="button" data-pnaik="${i}" ${i ? '' : 'disabled'} title="Naik">▲</button><button type="button" data-pturun="${i}" ${i < n - 1 ? '' : 'disabled'} title="Turun">▼</button></span><b>${esc(q.label)}</b> ${badge}</summary>
+    <div class="field"><label>Pertanyaan</label><input data-pf="label" data-i="${i}" value="${esc(q.label)}"></div>
+    <div class="row2"><div class="field"><label>Grup</label><input data-pf="grup" data-i="${i}" list="dlGrup" value="${esc(q.grup)}"></div>
+      <div class="field"><label>Jenis jawaban</label><input value="${{ pilih: 'Pilih satu', multi: 'Pilih banyak', angka: 'Angka' }[q.tipe] || q.tipe}" disabled></div></div>
+    <label class="pg-cek"><input type="checkbox" data-pf="wajib" data-i="${i}" ${q.wajib ? 'checked' : ''}> Wajib dijawab</label>
+    <label class="pg-cek"><input type="checkbox" data-pf="aktif" data-i="${i}" ${q.aktif ? 'checked' : ''}> Tampilkan ke petugas</label>
+    ${q.tipe === 'angka' ? '' : `<div class="pg-opsi"><div class="muted" style="font-size:12px;margin:8px 0 4px">Pilihan jawaban${q.bawaan ? ' (pilihan bawaan tidak bisa diganti teksnya supaya data lama & temuan tetap terbaca, tetapi bisa disembunyikan)' : ''}</div>
+      ${q.opsi.map((o, k) => { const bw = (q.opsiBawaan || []).includes(o), off = q.nonaktif.includes(o);
+        return `<div class="pg-o ${off ? 'off' : ''}"><span>${esc(o)}</span>
+          ${bw ? '' : `<select data-pprio="${i}" data-o="${esc(o)}" title="Prioritas temuan di dashboard"><option value="">Bukan temuan</option>${['P0', 'P1', 'P2', 'P3', 'P4'].map(p => `<option ${q.prio[o] === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`}
+          <button type="button" class="btn" data-poff="${i}" data-o="${esc(o)}">${off ? 'Tampilkan' : 'Sembunyikan'}</button>
+          ${bw ? '' : `<button type="button" class="btn" data-podel="${i}" data-o="${esc(o)}" title="Hapus pilihan">×</button>`}</div>`; }).join('')}
+      <div class="pg-add"><input data-popin="${i}" placeholder="Pilihan baru"><button type="button" class="btn" data-poadd="${i}">Tambah pilihan</button></div></div>`}
+    ${q.bawaan ? '' : `<button type="button" class="btn danger" data-pqdel="${i}" style="margin-top:8px">Hapus pertanyaan ini</button>`}
+  </details>`;
+}
+function gambarPengaturan() {
+  const info = S.pengaturanInfo || {};
+  const y = window.scrollY;
+  $('#inputBody').innerHTML = `<div class="form-wrap">
+    <div class="card"><h3>Pengaturan form inspeksi</h3><p class="sub" style="margin:0">Perubahan berlaku untuk semua petugas setelah disimpan (petugas mendapatkannya saat daftar gardu diperbarui). Dashboard ikut membaca pertanyaan dan pilihan baru.${info.diubah ? `<br><small>Terakhir diubah ${new Date(info.diubah).toLocaleString('id-ID')}${info.oleh ? ' oleh ' + esc(info.oleh) : ''}.</small>` : ''}</p></div>
+    <div class="card"><h3>Daftar penyulang</h3><p class="sub">Petugas memilih penyulang dari daftar ini (wajib).</p>${chipList('penyulang', PG.penyulang)}</div>
+    <div class="card"><h3>Nama petugas</h3><p class="sub">Muncul sebagai saran saat mengetik nama petugas.</p>${chipList('petugas', PG.petugas)}</div>
+    <div class="card"><h3>Pertanyaan kondisi</h3><p class="sub">Ubah teks, urutan, wajib/tidak, sembunyikan, atau tambah pilihan. Grup <b>aset</b> = data aset (selalu wajib). Pilihan baru bisa diberi prioritas agar menjadi temuan HAR di dashboard.</p>
+      <datalist id="dlGrup">${pgGrup().map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+      ${PG.pertanyaan.map(qEditor).join('')}
+      <div class="pg-baru"><b>Tambah pertanyaan</b>
+        <div class="field"><input id="pgBaruLabel" placeholder="Contoh: Kondisi pagar gardu"></div>
+        <div class="row2"><div class="field"><select id="pgBaruTipe"><option value="pilih">Pilih satu</option><option value="multi">Pilih banyak</option><option value="angka">Angka</option></select></div>
+          <div class="field"><input id="pgBaruGrup" list="dlGrup" placeholder="Grup, contoh PHBTR & LVC"></div></div>
+        <button type="button" class="btn" id="pgBaruTambah">Tambah pertanyaan</button></div>
+    </div>
+    <div class="card"><div class="field"><label>Diubah oleh</label><input id="pgOleh" value="${esc(localStorage.getItem('petugas') || '')}" placeholder="Nama Anda"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="pgSimpan" style="height:44px">Simpan pengaturan</button><button type="button" class="btn" id="pgBatal" style="height:44px">Batalkan perubahan</button><a class="btn" href="#/input" style="height:44px">Kembali ke form</a></div>
+      <div class="errors" id="pgMsg"></div></div>
+  </div>`;
+  window.scrollTo(0, y);
+}
+document.addEventListener('click', async e => {
+  if (!PG || !location.hash.startsWith('#/pengaturan')) return;
+  const t = e.target, Q = PG.pertanyaan, d = t.dataset || {};
+  const ubah = () => { PG.ubah = true; gambarPengaturan(); };
+  if (d.pdel) { PG[d.pdel].splice(+d.i, 1); return ubah(); }
+  if (d.padd) { const inp = document.querySelector(`[data-pinput="${d.padd}"]`); const v = inp.value.trim(); if (!v) return; const x = d.padd === 'penyulang' ? v.toUpperCase() : v; if (!PG[d.padd].some(y => norm(y) === norm(x))) PG[d.padd].push(x); if (d.padd === 'penyulang') PG.penyulang.sort(); return ubah(); }
+  const tukar = (i, j) => { const q = Q[i]; Q[i] = Q[j]; Q[j] = q; };
+  if (d.pnaik) { e.preventDefault(); tukar(+d.pnaik, +d.pnaik - 1); return ubah(); }
+  if (d.pturun) { e.preventDefault(); tukar(+d.pturun, +d.pturun + 1); return ubah(); }
+  if (d.poff) { const q = Q[+d.poff], o = d.o; q.nonaktif = q.nonaktif.includes(o) ? q.nonaktif.filter(x => x !== o) : q.nonaktif.concat(o); if (q.nonaktif.length >= q.opsi.length) { q.nonaktif = q.nonaktif.filter(x => x !== o); return toast('Minimal satu pilihan harus tampil'); } PG.buka[q.key || d.poff] = 1; return ubah(); }
+  if (d.podel) { const q = Q[+d.podel]; q.opsi = q.opsi.filter(x => x !== d.o); q.nonaktif = q.nonaktif.filter(x => x !== d.o); delete q.prio[d.o]; PG.buka[q.key || d.podel] = 1; return ubah(); }
+  if (d.poadd) { const q = Q[+d.poadd]; const inp = document.querySelector(`[data-popin="${d.poadd}"]`); const v = inp.value.trim().toUpperCase(); if (!v) return; if (!q.opsi.includes(v)) q.opsi.push(v); PG.buka[q.key || d.poadd] = 1; return ubah(); }
+  if (d.pqdel) { if (!await tanya('Hapus pertanyaan?', 'Pertanyaan "' + esc(Q[+d.pqdel].label) + '" dihapus dari form. Jawaban yang sudah tersimpan di spreadsheet tidak ikut terhapus.', 'Hapus')) return; Q.splice(+d.pqdel, 1); return ubah(); }
+  if (t.id === 'pgBaruTambah') {
+    const label = $('#pgBaruLabel').value.trim(); if (!label) return toast('Isi teks pertanyaan');
+    const tipe = $('#pgBaruTipe').value, grup = $('#pgBaruGrup').value.trim() || 'Lainnya';
+    const key = 'baru' + Date.now().toString(36);
+    Q.push({ key, label, tipe, grup, wajib: false, aktif: true, opsi: tipe === 'angka' ? [] : ['BAIK'], nonaktif: [], prio: {}, info: '', bawaan: false, opsiBawaan: [], baru: true });
+    PG.buka[key] = 1; return ubah();
+  }
+  if (t.id === 'pgBatal') { PG = null; showPengaturan(); toast('Perubahan dibatalkan'); return; }
+  if (t.id === 'pgSimpan') {
+    const msg = $('#pgMsg'); msg.classList.remove('show');
+    const kosong = Q.filter(q => q.tipe !== 'angka' && !q.opsi.length);
+    if (kosong.length) { msg.innerHTML = 'Pertanyaan tanpa pilihan: ' + kosong.map(q => esc(q.label)).join(', '); msg.classList.add('show'); return; }
+    if (!PG.penyulang.length) { msg.innerHTML = 'Daftar penyulang masih kosong.'; msg.classList.add('show'); return; }
+    t.disabled = true; t.textContent = 'Menyimpan…';
+    try {
+      const data = { pertanyaan: Q.map(q => ({ key: q.baru ? '' : q.key, label: q.label, tipe: q.tipe, grup: q.grup, wajib: q.wajib, aktif: q.aktif, opsi: q.opsi, nonaktif: q.nonaktif, prio: q.prio, info: q.info })), penyulang: PG.penyulang, petugas: PG.petugas };
+      await apiPost('simpanPengaturan', { data, oleh: $('#pgOleh').value.trim() });
+      PG = null; await loadList(true); toast('Pengaturan tersimpan'); showPengaturan();
+    } catch (err) { msg.innerHTML = 'Gagal menyimpan: ' + esc(err.message); msg.classList.add('show'); t.disabled = false; t.textContent = 'Simpan pengaturan'; }
+  }
+});
+document.addEventListener('input', e => {
+  if (!PG || !location.hash.startsWith('#/pengaturan')) return;
+  const t = e.target, d = t.dataset || {};
+  if (d.pf) { const q = PG.pertanyaan[+d.i]; q[d.pf] = t.type === 'checkbox' ? t.checked : t.value; PG.ubah = true; if (t.type === 'checkbox') { PG.buka[q.key || d.i] = 1; gambarPengaturan(); } }
+});
+document.addEventListener('change', e => {
+  if (!PG || !location.hash.startsWith('#/pengaturan')) return;
+  const d = e.target.dataset || {};
+  if (d.pprio) { const q = PG.pertanyaan[+d.pprio]; if (e.target.value) q.prio[d.o] = e.target.value; else delete q.prio[d.o]; PG.ubah = true; }
+  if (d.pf === 'label' || d.pf === 'grup') gambarPengaturan();
+});
+document.addEventListener('toggle', e => { if (PG && e.target.dataset && e.target.dataset.pq != null) { const q = PG.pertanyaan[+e.target.dataset.pq]; if (q) PG.buka[q.key || e.target.dataset.pq] = e.target.open ? 1 : 0; } }, true);
 
 /* =====================================================
    ROUTER (hanya form)
    ===================================================== */
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
+  const whenReady = fn => { if (S.items.length) fn(); else { const t = setInterval(() => { if (S.items.length) { clearInterval(t); fn(); } }, 200); } };
+  if (parts[0] === 'baru' || parts[0] === 'pengaturan') {
+    $('#stickySave').classList.remove('show'); stopGps(); window.scrollTo(0, 0);
+    return whenReady(parts[0] === 'baru' ? showBaru : showPengaturan);
+  }
   if (parts[0] !== 'input') { location.replace('#/input' + ((parts[0] === 'gardu' || parts[0] === 'peta') && parts[1] ? '/' + parts[1] : '')); return; }
   const k = parts[1] ? decodeURIComponent(parts[1]) : '';
   if (!k) {
@@ -1506,7 +1773,6 @@ function route() {
     if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {});
   }
   document.title = 'Inspeksi Gardu · PLN ULP Gunung Sitoli';
-  const whenReady = fn => { if (S.items.length) fn(); else { const t = setInterval(() => { if (S.items.length) { clearInterval(t); fn(); } }, 200); } };
   if (!FM || norm(FM.kode) !== norm(k) || !k) whenReady(() => showInput(k)); else $('#stickySave').classList.add('show');
   window.scrollTo(0, 0);
 }
