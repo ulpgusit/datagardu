@@ -741,6 +741,9 @@ const params = new URLSearchParams(location.search);
 /* Mode petugas: hanya form inspeksi. Link: ...?petugas=1 (tersimpan di HP) atau login dengan PIN_PETUGAS */
 if (params.has('petugas')) localStorage.setItem('modePetugas', params.get('petugas') === '0' ? '0' : '1');
 let MODE_P = localStorage.getItem('modePetugas') === '1';
+/* Petugas memakai halaman form tersendiri (inspeksi.html) yang jauh lebih ringan */
+function linkInspeksi() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/index\.html$/, '') + 'inspeksi.html'; }
+if (MODE_P) location.replace(linkInspeksi() + (/^#\/(input|gardu)\/./.test(location.hash) ? '#/input/' + location.hash.split('/')[2] : ''));
 let PERAN = null;
 function applyMode() {
   document.body.classList.toggle('mode-petugas', MODE_P);
@@ -748,7 +751,7 @@ function applyMode() {
   const d = document.getElementById('linkDashboard'); if (d) d.style.display = MODE_P && PERAN !== 'petugas' ? '' : 'none';
 }
 function keluarModePetugas() { localStorage.setItem('modePetugas', '0'); MODE_P = false; applyMode(); go('#/dashboard'); }
-function linkPetugas() { return (CFG.PUBLIC_URL || (location.origin + location.pathname)).replace(/[?#].*$/, '') + '?petugas=1'; }
+function linkPetugas() { return linkInspeksi(); }
 const DEMO = !CFG.API_URL || params.get('demo') === '1';
 
 const S = {
@@ -957,7 +960,7 @@ function applyList(data) {
   S.limits = Object.assign(S.limits, data.config || {});
   S.config = data.config || {};
   const adaPertanyaan = (S.pertanyaan || []).length;
-  if (data.peran) { PERAN = data.peran; if (PERAN === 'petugas' && !MODE_P) { MODE_P = true; localStorage.setItem('modePetugas', '1'); route(); } applyMode(); }
+  if (data.peran) { PERAN = data.peran; if (PERAN === 'petugas' && !MODE_P) { localStorage.setItem('modePetugas', '1'); location.replace(linkInspeksi()); return; } applyMode(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.temuanPrio = data.temuanPrio || null; S.temuanBeban = data.temuanBeban || null;
   if (!adaPertanyaan && S.pertanyaan.length && location.hash.startsWith('#/gardu/')) setTimeout(route, 0);   // link/QR langsung ke gardu

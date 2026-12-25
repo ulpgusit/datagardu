@@ -1,0 +1,18 @@
+{
+  "id": "inspeksi.html",
+  "name": "Inspeksi Gardu PLN ULP Gunung Sitoli",
+  "short_name": "Inspeksi Gardu",
+  "description": "Form inspeksi gardu distribusi untuk petugas lapangan",
+  "start_url": "inspeksi.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b5394",
+  "theme_color": "#0b5394",
+  "lang": "id",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
