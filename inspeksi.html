@@ -579,6 +579,9 @@ html, body { max-width: 100%; overflow-x: clip; }
       <div><h1>INSPEKSI GARDU</h1><small>PLN ULP GUNUNG SITOLI</small></div>
     </div>
     <span class="top-sp"></span>
+    <a class="icon-btn" id="btnPengaturan" href="#/pengaturan" title="Pengaturan form (admin)" aria-label="Pengaturan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </a>
     <button class="icon-btn" id="btnRefresh" title="Perbarui daftar gardu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>
     </button>
@@ -598,7 +601,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 <footer>
   <span>#1 Energy Solutions</span>
-  <span><span id="updatedInfo"></span> <a href="#" id="logoutLink" onclick="logout();return false">· Keluar</a> <a href="#/pengaturan" id="linkPengaturan" style="display:none">· Pengaturan</a> <a href="index.html?petugas=0" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
+  <span><span id="peranInfo"></span> <span id="updatedInfo"></span> <a href="#" id="logoutLink" onclick="logout();return false">· Keluar</a> <a href="#/pengaturan" id="linkPengaturan" style="display:none">· Pengaturan</a> <a href="index.html?petugas=0" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
   <span>PLN UP3 Nias · PLN UID Sumatera Utara</span>
 </footer>
 
@@ -626,6 +629,7 @@ const PAKAI_API_FORM = !!CFG.FORM_API_URL;   // false = sementara memakai API da
 const DEMO = false, MODE_P = true;
 let PERAN = null;
 const LIST_KEY = 'inspeksi_daftar_v1';
+const VERSI = '2.7.1';
 const S = { items: [], byCode: {}, limits: { overload: 80, underload: 30, unbalanceTinggi: 20 }, detailCache: {}, config: {}, pertanyaan: [] };
 function linkPetugas() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/(index|inspeksi)\.html$/, '') + 'inspeksi.html'; }
 const STATUS = {
@@ -800,7 +804,7 @@ async function loadList(refresh) {
 function applyList(data) {
   S.config = data.config || {};
   S.limits = Object.assign(S.limits, data.config || {});
-  if (data.peran) { PERAN = data.peran; ['#linkDashboard', '#linkPengaturan'].forEach(x => $(x).style.display = PERAN === 'admin' ? '' : 'none'); }
+  if (data.peran) { PERAN = data.peran; ['#linkDashboard', '#linkPengaturan'].forEach(x => $(x).style.display = PERAN === 'admin' ? '' : 'none'); $('#peranInfo').textContent = 'Masuk sebagai ' + (PERAN === 'admin' ? 'admin' : 'petugas') + ' · versi ' + VERSI + ' ·'; if (location.hash.startsWith('#/pengaturan')) route(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.items = (data.items || []).map(it => Object.assign({}, it, { namaGardu: it.namaGardu || it.kode, jawaban: it.j ? bukaJawaban(it.j, data.kunci, data.opsiJ) : it.jawaban,
     lat: it.lat != null ? it.lat : it.latitude, lng: it.lng != null ? it.lng : it.longitude }));
@@ -916,7 +920,7 @@ async function showInput(kode) {
       <button class="btn primary" id="fMulai" style="width:100%;justify-content:center;height:44px">Mulai inspeksi</button>
       <p class="muted" style="font-size:12px;margin-top:10px">Tips: scan QR label di gardu untuk langsung membuka form gardu itu.</p>
       <div class="baru-sep"><span>atau</span></div>
-      <a class="btn" href="#/baru" id="fTanpaKode" style="width:100%;justify-content:center;height:44px">Gardu belum punya kode / kode tidak terbaca</a></div>
+      <a class="btn" href="#/baru" id="fTanpaKode" style="width:100%;justify-content:center;min-height:44px;height:auto;padding:8px 12px;text-align:center">Gardu belum punya kode / kode tidak terbaca</a></div>
       <div class="card no-petugas"><h3>Link untuk petugas lapangan</h3>
         <p class="sub">Petugas hanya melihat form inspeksi, tanpa dashboard. Kirim lewat WhatsApp, lalu petugas bisa memilih "Tambahkan ke layar utama" di browser HP.</p>
         <div class="field"><input id="fLinkP" readonly value="${esc(linkPetugas())}"></div>
@@ -1657,7 +1661,12 @@ async function showBaru() {
 let PG = null;
 function showPengaturan() {
   const body = $('#inputBody');
-  if (PERAN !== 'admin') { body.innerHTML = '<div class="form-wrap"><div class="card empty">Halaman Pengaturan hanya untuk PIN admin.<br><br><a class="btn" href="#/input">Kembali ke form</a></div></div>'; return; }
+  if (PERAN !== 'admin') {
+    body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Pengaturan hanya untuk admin</h3>
+      <p class="sub">${PERAN ? 'Anda sedang masuk dengan <b>PIN petugas</b>.' : 'Peran Anda belum diketahui (daftar gardu belum termuat).'} Untuk mengubah daftar penyulang dan pertanyaan, keluar lalu masuk lagi dengan <b>PIN admin</b> (PIN_AKSES di sheet KONFIGURASI WEBAPP).</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="logout()">Keluar & masuk dengan PIN admin</button><a class="btn" href="#/input">Kembali ke form</a></div></div></div>`;
+    return;
+  }
   if (!PAKAI_API_FORM) { body.innerHTML = '<div class="form-wrap"><div class="card empty">Pengaturan memerlukan FORM_API_URL (proyek Form Inspeksi) diisi di inspeksi.html.</div></div>'; return; }
   if (!PG) PG = { pertanyaan: JSON.parse(JSON.stringify((S.pertanyaan || []).map(q => ({ key: q.key, label: q.label, tipe: q.tipe, grup: q.grup, wajib: !!q.wajib, aktif: q.aktif !== false, opsi: (q.opsi || []).slice(), nonaktif: (q.nonaktif || []).slice(), prio: Object.assign({}, q.prio || {}), info: q.info || '', bawaan: q.bawaan, opsiBawaan: q.opsiBawaan || [] })))),
     penyulang: (S.penyulangDaftar || []).slice(), petugas: (S.petugasDaftar || []).slice(), buka: {}, ubah: false };
