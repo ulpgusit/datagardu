@@ -318,6 +318,15 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 5000; display: none; place-items: center; cursor: zoom-out; }
 .lightbox img { max-width: 94vw; max-height: 92vh; border-radius: 8px; }
 .login { position: fixed; inset: 0; z-index: 6000; background: var(--bg); display: none; place-items: center; padding: 20px; }
+html.perlu-pin .login { display: grid; }
+html.perlu-pin body { overflow: hidden; }
+.login .btn { transition: background .2s, color .2s; }
+.login .btn.memeriksa { background: var(--muted, #667085); border-color: transparent; color: #fff; cursor: progress; }
+.login .btn.memeriksa::before { content: ''; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+.login .btn.berhasil { background: var(--ok); border-color: transparent; color: #fff; }
+.login form.memeriksa input { opacity: .6; }
+.login form.gagal input { border-color: var(--bad); animation: goyang .35s; }
+@keyframes goyang { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .login form { width: 100%; max-width: 340px; padding: 24px; }
 .login input { width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; margin: 6px 0 8px; background: var(--surface); text-align: center; font-size: 16px; }
 #loginMsg { color: var(--bad-text); font-size: 13px; text-align: center; min-height: 18px; margin-bottom: 8px; }
@@ -547,6 +556,9 @@ html, body { max-width: 100%; overflow-x: clip; }
 }
 
 </style>
+<script>/* Kotak PIN langsung tampil bila belum masuk, sebelum isi halaman sempat disentuh */
+(function () { try { var p = '', t = localStorage.getItem(p + 'kodeAkses'), e = +localStorage.getItem(p + 'sesiExp') || 0, a = +localStorage.getItem(p + 'aktifTerakhir') || 0, i = ({ admin: 30, petugas: 60 }[localStorage.getItem(p + 'sesiPeran')] || 30) * 6e4, n = Date.now();
+  if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t1\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
 </head>
 <body>
 
@@ -728,6 +740,7 @@ html, body { max-width: 100%; overflow-x: clip; }
     <button class="btn primary" type="submit" style="width:100%;justify-content:center">Masuk</button>
   </form>
 </div>
+<script>if (document.documentElement.classList.contains('perlu-pin')) setTimeout(function () { var k = document.getElementById('loginKey'); if (k) k.focus(); }, 30);</script>
 <div class="sticky-save no-print" id="stickySave"><button class="btn" id="btnTunda" type="button">Simpan, kirim nanti</button><button class="btn primary" id="btnSimpan" type="button">Simpan & kirim</button></div>
 <div class="tooltip" id="tip"></div>
 <div class="toast" id="toast"></div>
@@ -835,7 +848,8 @@ async function api(action, extra = {}) {
   const res = await fetch(u.toString(), { redirect: 'follow' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const data = await res.json();
-  if (data.auth) { hapusSesi(); return askKey(data.message).then(() => api(action, extra)); }
+  if (data.auth) { localStorage.removeItem('tanpaPin'); hapusSesi(); return askKey(data.message).then(() => api(action, extra)); }
+  if (data.success && !key) localStorage.setItem('tanpaPin', '1');
   if (!data.success) throw new Error(data.message || 'Gagal mengambil data');
   return data;
 }
@@ -852,7 +866,7 @@ async function apiPost(action, body) {
   finally { clearTimeout(batas); }
   if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { jaringan: res.status >= 500 || res.status === 429 });
   const data = await res.json();
-  if (data.auth) { hapusSesi(); return askKey(data.message).then(() => apiPost(action, body)); }
+  if (data.auth) { localStorage.removeItem('tanpaPin'); hapusSesi(); return askKey(data.message).then(() => apiPost(action, body)); }
   if (!data.success) throw new Error(data.message || 'Gagal');
   return data;
 }
@@ -862,7 +876,7 @@ let keyWaiters = null;
 function askKey(msg) {
   const box = $('#login');
   $('#loginMsg').textContent = msg && msg !== 'Masukkan PIN.' ? msg : '';
-  box.style.display = 'grid';
+  box.style.display = 'grid'; document.documentElement.classList.add('perlu-pin');
   setTimeout(() => $('#loginKey').focus(), 50);
   if (!keyWaiters) keyWaiters = [];
   return new Promise(ok => keyWaiters.push(ok));
@@ -871,7 +885,10 @@ document.addEventListener('submit', async e => {
   if (e.target.id !== 'loginForm') return;
   e.preventDefault();
   const v = $('#loginKey').value.trim(); if (!v) return;
-  const btn = e.target.querySelector('button'); btn.disabled = true; $('#loginMsg').textContent = '';
+  const btn = e.target.querySelector('button'), frm = e.target, inp = $('#loginKey'), teks0 = 'Masuk';
+  btn.disabled = true; inp.readOnly = true; $('#loginMsg').textContent = '';
+  frm.classList.remove('gagal'); frm.classList.add('memeriksa'); btn.classList.add('memeriksa'); btn.textContent = 'Memeriksa PIN…';
+  let berhasil = false;
   try {
     let r;
     if (DEMO) r = { success: true, token: 'demo', exp: Date.now() + 8 * 3600e3, peran: 'admin' };
@@ -882,10 +899,16 @@ document.addEventListener('submit', async e => {
     if (!r.success) throw new Error(r.message || 'PIN salah.');
     localStorage.setItem('kodeAkses', r.token); localStorage.setItem('sesiExp', r.exp); localStorage.setItem('sesiPeran', r.peran);
     tandaiAktif();
-    $('#loginKey').value = ''; $('#login').style.display = 'none';
+    berhasil = true;
+    btn.classList.remove('memeriksa'); btn.classList.add('berhasil'); btn.textContent = '✓ PIN benar, membuka…';
+    await new Promise(r => setTimeout(r, 450));
+    inp.value = ''; $('#login').style.display = 'none'; document.documentElement.classList.remove('perlu-pin');
     const w = keyWaiters || []; keyWaiters = null; w.forEach(f => f());
-  } catch (err) { $('#loginMsg').textContent = err.message; }
-  finally { btn.disabled = false; }
+  } catch (err) {
+    $('#loginMsg').textContent = /fetch|network|Failed/i.test(err.message) ? 'Tidak tersambung. Periksa sinyal lalu coba lagi.' : err.message;
+    frm.classList.add('gagal'); inp.select();
+  }
+  finally { btn.disabled = false; inp.readOnly = false; frm.classList.remove('memeriksa'); btn.classList.remove('memeriksa', 'berhasil'); btn.textContent = teks0; if (!berhasil) inp.focus(); }
 });
 
 /* ---------- Sesi: kedaluwarsa & keluar otomatis bila tidak aktif ---------- */
@@ -917,7 +940,7 @@ function logout() { hapusSesi(); location.reload(); }
 const LIST_KEY = 'gardu_list_v2';
 async function loadList(refresh) {
   let fromCache = false;
-  if (!sesiValid()) hapusSesi();   // data tersimpan di HP hanya dipakai bila sesi masih berlaku
+  if (!sesiValid()) { hapusSesi(); if (!DEMO && localStorage.getItem('tanpaPin') !== '1') await askKey(); }   // data tersimpan di HP hanya dipakai bila sesi masih berlaku
   if (!refresh && !S.items.length && sesiValid()) {
     try {
       const c = JSON.parse(localStorage.getItem(LIST_KEY) || 'null');
@@ -1159,14 +1182,14 @@ $('#dashBody').addEventListener('click', e => {
 const TEMUAN_GRUP = [
   ['Mimir (kebocoran minyak)', /^Mimir/, { 'Mimir menetes': 'menetes', 'Mimir merembes': 'merembes', 'Mimir ada (belum dirinci)': 'ada', 'Mimir': 'ada' }],
   ['Dengung trafo', /^Dengung/, { 'Dengung bising': 'bising', 'Dengung': 'sedang' }],
-  ['Kabel PHBTR terbakar', /^Kabel PHBTR/, { 'Kabel PHBTR meleleh': 'meleleh', 'Kabel PHBTR terbakar': 'terbakar ringan' }],
+  ['Kabel PHB-TR terbakar', /^Kabel PHB-?TR/, { 'Kabel PHB-TR meleleh': 'meleleh', 'Kabel PHB-TR terbakar': 'terbakar ringan' }],
   ['Overload', /^Overload level|^Beban waspada/, { 'Overload level 3': 'level 3', 'Overload level 2': 'level 2', 'Overload level 1': 'level 1', 'Beban waspada (>90%)': 'waspada >90%' }],
   ['Unbalance', /^Unbalance|^Tidak seimbang/, { 'Unbalance berat': 'berat', 'Unbalance': 'unbalance', 'Tidak seimbang': 'tidak seimbang', 'Unbalance waspada': 'waspada' }],
   ['FCO', /^FCO/, { 'FCO semua putus': 'semua putus', 'FCO sebagian putus': 'sebagian putus', 'FCO semua di-jumper': 'semua jumper', 'FCO sebagian di-jumper': 'sebagian jumper', 'FCO tidak baik': 'tidak baik' }],
   ['Lightning Arrester (LA)', /^LA /, { 'LA rusak semua': 'rusak semua', 'LA rusak sebagian': 'rusak sebagian', 'LA tidak ada': 'tidak ada', 'LA tidak terhubung semua': 'tidak terhubung semua', 'LA tidak terhubung sebagian': 'tidak terhubung sebagian' }],
   ['Grounding LA', /^Grounding LA/, { 'Grounding LA terputus': 'terputus', 'Grounding LA tidak ada': 'tidak ada' }],
   ['Grounding trafo', /^Grounding trafo/, { 'Grounding trafo terputus': 'terputus', 'Grounding trafo tidak ada': 'tidak ada' }],
-  ['Grounding LVC/PHBTR', /^Grounding LVC/, { 'Grounding LVC/PHBTR terputus': 'terputus', 'Grounding LVC/PHBTR tidak ada': 'tidak ada' }],
+  ['Grounding LVC / PHB-TR', /^Grounding LVC/, { 'Grounding LVC / PHB-TR terputus': 'terputus', 'Grounding LVC / PHB-TR tidak ada': 'tidak ada' }],
   ['Skun primer', /^Skun primer/, { 'Skun primer tidak ada': 'tidak ada', 'Skun primer tidak lengkap': 'tidak lengkap' }],
   ['Skun sekunder', /^Skun sekunder/, { 'Skun sekunder tidak ada': 'tidak ada', 'Skun sekunder tidak lengkap': 'tidak lengkap' }],
   ['Rating NT-Fuse', /^NT-Fuse /, { 'NT-Fuse terlalu besar': 'terlalu besar', 'NT-Fuse lebih kecil dari beban': 'lebih kecil dari beban', 'NT-Fuse terlalu kecil': 'terlalu kecil' }],
@@ -1586,7 +1609,7 @@ function formIdentitas(d, fokusKoordinat) {
 }
 
 const FOTO_LABEL = { vrn: 'Tegangan R-N', vsn: 'Tegangan S-N', vtn: 'Tegangan T-N', fotoVrn: 'Tegangan R-N', fotoVsn: 'Tegangan S-N', fotoVtn: 'Tegangan T-N',
-  fotoFull: 'Gardu penuh', fotoPhbtr: 'Dalam PHBTR', fotoKelainan: 'Kelainan', fotoPerbaikan: 'Perbaikan' };
+  fotoFull: 'Gardu penuh', fotoPhbtr: 'Dalam PHB-TR', fotoKelainan: 'Kelainan', fotoPerbaikan: 'Perbaikan' };
 function fotoLabel(k) { const m = k.match(/^j(\d)([rstn])$/); return m ? `Jurusan ${m[1]} · ${m[2].toUpperCase()}` : (FOTO_LABEL[k] || k); }
 function fotoUrut(k) { const m = k.match(/^j(\d)([rstn])$/); return m ? +m[1] * 10 + 'rstn'.indexOf(m[2]) : /^(v|fotoV)/.test(k) ? 50 : 60 + Object.keys(FOTO_LABEL).indexOf(k); }
 const DEMO_FOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#3b4652"/><text x="15" y="22" font-size="6" fill="#fff" text-anchor="middle" font-family="sans-serif">FOTO</text></svg>');
@@ -2281,7 +2304,7 @@ function renderForm(fromDraft) {
     </div>
 
     <div class="card">
-      <h3>Tegangan PHBTR (V)</h3>
+      <h3>Tegangan PHB-TR (V)</h3>
       <div class="meas" style="grid-template-columns:repeat(3,1fr)">
         ${['rn', 'sn', 'tn'].map((k, i) => cellHtml('v' + k, k.toUpperCase().replace('N', '-N'), FASA_COLOR['RST'[i]], FOTO_WAJIB.v, FM.v[i])).join('')}
       </div>
@@ -2296,7 +2319,7 @@ function renderForm(fromDraft) {
     <div class="card">
       <h3>Foto gardu</h3>
       <div class="photo-slots">
-        ${[['fotoFull', 'Gardu penuh *'], ['fotoPhbtr', 'Dalam PHBTR *'], ['fotoKelainan', 'Kelainan']].map(([k, l]) => {
+        ${[['fotoFull', 'Gardu penuh *'], ['fotoPhbtr', 'Dalam PHB-TR *'], ['fotoKelainan', 'Kelainan']].map(([k, l]) => {
           const f = FM.foto[k] || {}; const has = f.url || f.local;
           return `<div class="cell" data-cell="${k}"><div class="ph" style="background:var(--brand)">${l}</div>
             <button type="button" class="cam" data-cam="${k}">${has ? `<img src="${esc(f.local || f.url)}" alt="">` : '<span>+ Foto</span>'}</button><div class="st" data-st="${k}">${esc(f.status || '')}</div></div>`;
@@ -2522,7 +2545,7 @@ function validasi() {
     FORM_FASA.forEach(f => { const k = 'j' + (best + 1) + f.toLowerCase(); if (FM.j[best][FORM_FASA.indexOf(f)] == null || (FOTO_WAJIB.j1 && !fotoAda(k))) mark(`[data-cell="${k}"]`); });
   }
   ['rn', 'sn', 'tn'].forEach((k, i) => { if (FM.v[i] == null) { err.push('Tegangan ' + k.toUpperCase() + ' belum diisi.'); mark(`[data-cell="v${k}"]`); } if (FOTO_WAJIB.v && !fotoAda('v' + k)) { err.push('Foto tegangan ' + k.toUpperCase() + ' belum ada.'); mark(`[data-cell="v${k}"]`); } });
-  ['fotoFull', 'fotoPhbtr'].forEach(k => { if (FOTO_WAJIB[k] && !fotoAda(k)) { err.push((k === 'fotoFull' ? 'Foto gardu penuh' : 'Foto dalam PHBTR') + ' belum ada.'); mark(`[data-cell="${k}"]`); } });
+  ['fotoFull', 'fotoPhbtr'].forEach(k => { if (FOTO_WAJIB[k] && !fotoAda(k)) { err.push((k === 'fotoFull' ? 'Foto gardu penuh' : 'Foto dalam PHB-TR') + ' belum ada.'); mark(`[data-cell="${k}"]`); } });
   (S.pertanyaan || []).filter(q => q.wajib && q.aktif !== false && !FM.jawaban[q.key]).forEach(q => { err.push(q.label + ' belum dipilih.'); mark(`[data-q="${q.key}"]`); });
   if (FM.lat == null || FM.lng == null) { if (FM.baru || FM.gpsManual) { err.push('Koordinat belum ada. Tunggu GPS terkunci atau isi manual.'); mark('#fGpsBox'); } }
   else if (FM.lat < -1 || FM.lat > 3 || FM.lng < 96 || FM.lng > 99) { err.push('Koordinat ' + FM.lat + ', ' + FM.lng + ' di luar wilayah Nias. Periksa lagi.'); mark('#fGpsBox'); }
@@ -2739,14 +2762,14 @@ const Demo = (() => {
     { key: 'arrester', label: 'Kondisi Lightning Arrester (LA)', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TIDAK TERHUBUNG SEBAGIAN', 'TIDAK TERHUBUNG SEMUA', 'RUSAK SEBAGIAN', 'RUSAK SEMUA', 'TIDAK ADA'] },
     { key: 'jumperArrester', label: 'Kondisi Grounding Lightning Arrester (LA)', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TERPUTUS', 'TIDAK ADA'] },
     { key: 'groundTrafo', label: 'Kondisi Grounding Trafo', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TERPUTUS', 'TIDAK ADA'] },
-    { key: 'groundPhbtr', label: 'Kondisi Grounding LVC/PHBTR', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TERPUTUS', 'TIDAK ADA'] },
+    { key: 'groundPhbtr', label: 'Kondisi Grounding LVC/PHB-TR', tipe: 'pilih', grup: 'Proteksi & grounding', wajib: true, opsi: ['BAIK', 'TERPUTUS', 'TIDAK ADA'] },
     { key: 'rGroundTrafo', label: 'Tahanan grounding trafo (Ω)', tipe: 'angka', grup: 'Proteksi & grounding', info: 'Isi hanya jika diukur dengan earth tester' },
-    { key: 'rGroundPhbtr', label: 'Tahanan grounding PHBTR (Ω)', tipe: 'angka', grup: 'Proteksi & grounding', info: 'Isi hanya jika diukur dengan earth tester' },
+    { key: 'rGroundPhbtr', label: 'Tahanan grounding PHB-TR (Ω)', tipe: 'angka', grup: 'Proteksi & grounding', info: 'Isi hanya jika diukur dengan earth tester' },
     { key: 'rGroundArrester', label: 'Tahanan grounding arrester (Ω)', tipe: 'angka', grup: 'Proteksi & grounding', info: 'Isi hanya jika diukur dengan earth tester' },
-    { key: 'skunPhbtr', label: 'Skun dalam PHBTR', tipe: 'pilih', grup: 'PHBTR & LVC', wajib: true, opsi: ['LENGKAP', 'ADA TIDAK LENGKAP', 'JUMPER MANUAL'] },
-    { key: 'kondisiPhbtr', label: 'Kondisi dalam PHBTR', tipe: 'multi', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'KOTOR', 'TIDAK BERSIH', 'NT-FUSE JUMPER', 'KABEL TERBAKAR RINGAN', 'KABEL TERBAKAR MELELEH'] },
+    { key: 'skunPhbtr', label: 'Skun dalam PHB-TR', tipe: 'pilih', grup: 'PHBTR & LVC', wajib: true, opsi: ['LENGKAP', 'ADA TIDAK LENGKAP', 'JUMPER MANUAL'] },
+    { key: 'kondisiPhbtr', label: 'Kondisi dalam PHB-TR', tipe: 'multi', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'KOTOR', 'TIDAK BERSIH', 'NT-FUSE JUMPER', 'KABEL TERBAKAR RINGAN', 'KABEL TERBAKAR MELELEH'] },
     { key: 'kondisiLvc', label: 'Kondisi LVC gardu', tipe: 'multi', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'PINTU LEPAS', 'KEROPOS', 'KONSTRUKSI TIDAK KOKOH', 'DEKAT PERMUKAAN TANAH', 'RESIKO BANJIR'] },
-    { key: 'lampu', label: 'Lampu indikator PHBTR', tipe: 'pilih', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'PUTUS SEBAGIAN', 'PUTUS SEMUA', 'TIDAK ADA'] }
+    { key: 'lampu', label: 'Lampu indikator PHB-TR', tipe: 'pilih', grup: 'PHBTR & LVC', wajib: true, opsi: ['BAIK', 'PUTUS SEBAGIAN', 'PUTUS SEMUA', 'TIDAK ADA'] }
   ];
   const cls = p => p == null ? 'nodata' : p > LIM.overload ? 'over' : p < LIM.underload ? 'under' : 'normal';
   const ket = p => ({ over: 'Over Load', under: 'Under Load', normal: 'Normal Load' })[cls(p)] || '-';
@@ -2766,11 +2789,11 @@ const Demo = (() => {
     if (/MENETES/.test(a.mimir)) add('P1', 'Mimir menetes'); else if (/MEREMBES/.test(a.mimir)) add('P2', 'Mimir merembes');
     if (/BISING/.test(a.dengung)) add('P2', 'Dengung bising'); else if (/^ADA/.test(a.dengung || '')) add('P3', 'Dengung');
     if (a.fco === 'SEBAGIAN PUTUS') add('P1', 'FCO sebagian putus'); else if (a.fco === 'SEBAGIAN JUMPER') add('P2', 'FCO sebagian di-jumper');
-    if (/MELELEH/.test(a.kondisiPhbtr)) add('P1', 'Kabel PHBTR meleleh'); else if (/TERBAKAR/.test(a.kondisiPhbtr)) add('P2', 'Kabel PHBTR terbakar');
-    if (/JUMPER/.test(a.kondisiPhbtr)) add('P3', 'NT-fuse PHBTR di-jumper');
+    if (/MELELEH/.test(a.kondisiPhbtr)) add('P1', 'Kabel PHB-TR meleleh'); else if (/TERBAKAR/.test(a.kondisiPhbtr)) add('P2', 'Kabel PHB-TR terbakar');
+    if (/JUMPER/.test(a.kondisiPhbtr)) add('P3', 'NT-fuse PHB-TR di-jumper');
     if (a.arrester === 'TIDAK ADA') add('P2', 'LA tidak ada'); else if (a.arrester === 'TIDAK TERHUBUNG SEBAGIAN') add('P3', 'LA tidak terhubung sebagian');
     if (a.groundTrafo === 'TIDAK ADA') add('P2', 'Grounding trafo tidak ada');
-    if (a.skunPhbtr && a.skunPhbtr !== 'LENGKAP') add('P3', 'Skun PHBTR tidak lengkap');
+    if (a.skunPhbtr && a.skunPhbtr !== 'LENGKAP') add('P3', 'Skun PHB-TR tidak lengkap');
     if (/KEROPOS|TIDAK KOKOH/.test(a.kondisiLvc)) add('P3', 'LVC keropos / tidak kokoh');
     if (a.lampu === 'TIDAK ADA') add('P4', 'Lampu indikator tidak ada'); else if (a.lampu === 'PUTUS SEBAGIAN') add('P4', 'Lampu indikator putus sebagian');
     if (p != null) { if (p > 120) add('P0', 'Overload level 3'); else if (p > 110) add('P1', 'Overload level 2'); else if (p > 100) add('P2', 'Overload level 1'); else if (p > 90) add('P3', 'Beban waspada (>90%)'); }
