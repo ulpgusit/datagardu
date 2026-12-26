@@ -610,6 +610,25 @@ html, body { max-width: 100%; overflow-x: clip; }
 .kode-baru small { color:var(--muted); font-size:var(--fs-2); }
 .topbar .brand { cursor: default; }
 .top-sp { flex: 1; }
+/* Tema: ikon bulan saat terang (ganti ke gelap), matahari saat gelap (ganti ke terang) */
+#btnTheme .ico-matahari { display: none; }
+:root[data-theme="dark"] #btnTheme .ico-bulan { display: none; }
+:root[data-theme="dark"] #btnTheme .ico-matahari { display: block; }
+.btn-keluar { width: auto; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; font-weight: 700; font-size: var(--fs-2); }
+@media (max-width: 640px) { .btn-keluar { width: 38px; padding: 0; justify-content: center; } .btn-keluar span { display: none; } }
+@media (max-width: 440px) {
+  .topbar-inner { padding: 8px 10px; gap: 6px; flex-wrap: wrap; }
+  .topbar-inner .icon-btn, .topbar-inner .top-cta { width: 34px; height: 34px; padding: 0; justify-content: center; }
+  .topbar-inner .top-cta span { display: none; }
+  .brand { gap: 8px; min-width: 0; flex: 1 1 auto; }
+  .brand-mark { width: 34px; height: 34px; }
+  .brand h1 { letter-spacing: 1px; white-space: nowrap; }
+  .brand small { white-space: nowrap; }
+}
+a.top-cta, a.top-cta:hover { text-decoration: none; }
+/* Tabel panjang: judul kolom tetap terlihat, hanya isi tabel yang bergulir */
+.table-wrap { max-height: calc(100vh - var(--tinggi-header, 120px) - 24px); max-height: calc(100dvh - var(--tinggi-header, 120px) - 24px); }
+@media print { .table-wrap { max-height: none; overflow: visible; } }
 </style>
 <script>/* Kotak PIN langsung tampil bila belum masuk, sebelum isi halaman sempat disentuh */
 (function () { try { var L = localStorage, q = function (k) { return L.getItem(k); }, n0 = Date.now(), pr = q('sesiPeran');
@@ -637,8 +656,12 @@ html, body { max-width: 100%; overflow-x: clip; }
     <button class="icon-btn" id="btnRefresh" title="Perbarui daftar gardu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>
     </button>
-    <button class="icon-btn" id="btnTheme" title="Mode gelap / terang">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <button class="icon-btn" id="btnTheme" title="Ganti tema terang / gelap" aria-label="Ganti tema">
+      <svg class="ico-bulan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="ico-matahari" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+    </button>
+    <button class="icon-btn btn-keluar" id="logoutLink" type="button" onclick="logout()" title="Keluar dari aplikasi" aria-label="Keluar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/></svg><span>Keluar</span>
     </button>
   </div>
 </header>
@@ -653,7 +676,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 <footer>
   <span>#1 Energy Solutions</span>
-  <span><span id="peranInfo"></span> <span id="updatedInfo"></span> <a href="#" id="logoutLink" onclick="logout();return false">· Keluar</a> <a href="#/pengaturan" id="linkPengaturan" style="display:none">· Pengaturan</a> <a href="index.html?petugas=0" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
+  <span><span id="peranInfo"></span> <span id="updatedInfo"></span> <a href="#/pengaturan" id="linkPengaturan" style="display:none">· Pengaturan</a> <a href="index.html?petugas=0" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
   <span>PLN UP3 Nias · PLN UID Sumatera Utara</span>
 </footer>
 
@@ -834,7 +857,11 @@ setInterval(() => {
   document.querySelectorAll('#dashBody, #detailBody, #tbl tbody').forEach(el => el.innerHTML = '');
   askKey(Date.now() >= exp ? 'Sesi berakhir. Masukkan PIN lagi.' : 'Keluar otomatis karena tidak ada aktivitas. Masukkan PIN lagi.').then(() => { loadList(true); route(); });
 }, 30000);
-function logout() { hapusSesi(); location.reload(); }
+/* Keluar: hapus sesi di Dashboard DAN Inspeksi (sesi dibagi antar halaman, kalau tidak, sesi dari halaman lain memasukkan kembali) */
+function logout() { hapusSesi(); ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'].forEach(k => { localStorage.removeItem(k); localStorage.removeItem('fi_' + k); }); location.reload(); }
+/* Tinggi header (berubah di HP / saat baris tab terlipat) untuk tabel yang judul kolomnya tetap */
+(function () { const h = document.querySelector('.topbar'); if (!h) return; const set = () => document.documentElement.style.setProperty('--tinggi-header', h.offsetHeight + 'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(h); else addEventListener('resize', set); })();
+
 
 /* =====================================================
    DAFTAR GARDU (ringan: identitas + jawaban terakhir)
