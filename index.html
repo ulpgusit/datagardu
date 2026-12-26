@@ -27,7 +27,7 @@ window.APP_CONFIG = {
   // Foto wajib di form inspeksi
   FOTO_WAJIB: { j1: true, v: true, fotoFull: true, fotoPhbtr: true },
   // Keluar otomatis bila tidak ada aktivitas (menit). Lama sesi maksimum diatur di Code.gs (SESI_JAM).
-  IDLE_MENIT: { admin: 30, petugas: 60 }
+  IDLE_MENIT: { admin: 30, viewer: 60, petugas: 60 }
   // PIN TIDAK ditulis di sini. PIN diatur di sheet KONFIGURASI WEBAPP;
   // pengguna mengetiknya sekali, lalu tersimpan di perangkatnya.
 };
@@ -326,6 +326,12 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 5000; display: none; place-items: center; cursor: zoom-out; }
 .lightbox img { max-width: 94vw; max-height: 92vh; border-radius: 8px; }
 .login form { border-top: 6px solid var(--navy); }
+.peran-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-1); font-weight: 800; letter-spacing: .5px; background: #f5b800; color: #0a2f55; vertical-align: 1px; }
+.peran-chip.viewer { background: rgba(255,255,255,.18); color: #fff; }
+body[data-peran="viewer"] .bisa-ubah { display: none !important; }
+.ganti-foto { position: absolute; right: 8px; bottom: 8px; height: 32px; font-size: var(--fs-2); background: rgba(10,47,85,.85); color: #fff; border: 0; }
+.ganti-panel { margin-top: 8px; }
+.ganti-panel img { max-width: 100%; max-height: 220px; border-radius: 8px; display: block; margin-bottom: 8px; }
 .mode-chip { display: inline-block; font-size: var(--fs-1); font-weight: 800; letter-spacing: 1px; padding: 3px 10px; border-radius: 999px; background: var(--navy); color: #fff; }
 :root[data-theme="dark"] .mode-chip { background: var(--brand); color: #0a2f55; }
 .login { position: fixed; inset: 0; z-index: 6000; background: var(--bg); display: none; place-items: center; padding: 20px; }
@@ -599,8 +605,8 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 </style>
 <script>/* Kotak PIN langsung tampil bila belum masuk, sebelum isi halaman sempat disentuh */
-(function () { try { var p = '', t = localStorage.getItem(p + 'kodeAkses'), e = +localStorage.getItem(p + 'sesiExp') || 0, a = +localStorage.getItem(p + 'aktifTerakhir') || 0, i = ({ admin: 30, petugas: 60 }[localStorage.getItem(p + 'sesiPeran')] || 30) * 6e4, n = Date.now();
-  if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t1\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
+(function () { try { var p = '', t = localStorage.getItem(p + 'kodeAkses'), e = +localStorage.getItem(p + 'sesiExp') || 0, a = +localStorage.getItem(p + 'aktifTerakhir') || 0, i = ({ admin: 30, viewer: 60, petugas: 60 }[localStorage.getItem(p + 'sesiPeran')] || 30) * 6e4, n = Date.now();
+  if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t2\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
 </head>
 <body>
 
@@ -610,7 +616,7 @@ html, body { max-width: 100%; overflow-x: clip; }
       <div class="brand-mark" aria-hidden="true">
         <svg viewBox="82 67 348 348"><rect x="168" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="152" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="152" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="244" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="228" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="228" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="320" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="304" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="304" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="134" y="178" width="244" height="220" rx="24" fill="#f5b800"/><rect x="90" y="214" width="28" height="148" rx="12" fill="#f5b800"/><rect x="394" y="214" width="28" height="148" rx="12" fill="#f5b800"/><rect x="110" y="240" width="30" height="22" rx="0" fill="#f5b800"/><rect x="110" y="314" width="30" height="22" rx="0" fill="#f5b800"/><rect x="372" y="240" width="30" height="22" rx="0" fill="#f5b800"/><rect x="372" y="314" width="30" height="22" rx="0" fill="#f5b800"/><rect x="167" y="292" width="42" height="72" rx="8" fill="#0a2f55"/><rect x="235" y="216" width="42" height="148" rx="8" fill="#0a2f55"/><rect x="303" y="256" width="42" height="108" rx="8" fill="#0a2f55"/></svg>
       </div>
-      <div><h1>DATA GARDU</h1><small>DASHBOARD</small></div>
+      <div><h1>DATA GARDU</h1><small>DASHBOARD <span class="peran-chip" id="peranChip" hidden></span></small></div>
     </div>
 
     <form class="search" id="searchForm" autocomplete="off">
@@ -620,7 +626,7 @@ html, body { max-width: 100%; overflow-x: clip; }
       <div class="suggest" id="suggest" role="listbox"></div>
     </form>
 
-    <a class="top-cta" href="#/input" title="Input inspeksi gardu">
+    <a class="top-cta bisa-ubah" href="#/input" title="Input inspeksi gardu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Inspeksi</span>
     </a>
     <button class="icon-btn" id="btnRefresh" title="Muat ulang data">
@@ -639,7 +645,7 @@ html, body { max-width: 100%; overflow-x: clip; }
     <a href="#/laporan" data-view="laporan">Laporan</a>
     <a href="#/qr" data-view="qr">QR Label</a>
     <a href="#/gardu" data-view="gardu">Detail Gardu</a>
-    <a href="#/input" data-view="input">Input Inspeksi</a>
+    <a href="#/input" data-view="input" class="bisa-ubah">Input Inspeksi</a>
   </nav>
 </header>
 <div class="antri-bar no-print" id="antriBar"></div>
@@ -782,7 +788,7 @@ html, body { max-width: 100%; overflow-x: clip; }
   <form class="card" id="loginForm" autocomplete="off">
     <div class="brand-mark" style="margin:0 auto 10px;width:72px;height:72px;color:var(--brand)"><svg viewBox="82 67 348 348"><rect x="168" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="152" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="152" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="244" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="228" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="228" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="320" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="304" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="304" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="134" y="178" width="244" height="220" rx="24" fill="#f5b800"/><rect x="90" y="214" width="28" height="148" rx="12" fill="#f5b800"/><rect x="394" y="214" width="28" height="148" rx="12" fill="#f5b800"/><rect x="110" y="240" width="30" height="22" rx="0" fill="#f5b800"/><rect x="110" y="314" width="30" height="22" rx="0" fill="#f5b800"/><rect x="372" y="240" width="30" height="22" rx="0" fill="#f5b800"/><rect x="372" y="314" width="30" height="22" rx="0" fill="#f5b800"/><rect x="167" y="292" width="42" height="72" rx="8" fill="#0a2f55"/><rect x="235" y="216" width="42" height="148" rx="8" fill="#0a2f55"/><rect x="303" y="256" width="42" height="108" rx="8" fill="#0a2f55"/></svg></div>
     <div style="text-align:center;margin-bottom:6px"><span class="mode-chip">DASHBOARD</span></div><h3 style="text-align:center">DATA GARDU</h3>
-    <p class="sub" style="text-align:center">PLN ULP Gunung Sitoli · Masukkan PIN</p>
+    <p class="sub" style="text-align:center">PLN ULP Gunung Sitoli · Masukkan PIN Admin atau Viewer</p>
     <input id="loginKey" type="password" placeholder="PIN" inputmode="numeric" autocomplete="current-password">
     <div id="loginMsg"></div>
     <button class="btn primary" type="submit" style="width:100%;justify-content:center">Masuk</button>
@@ -808,8 +814,17 @@ let MODE_P = localStorage.getItem('modePetugas') === '1';
 /* Petugas memakai halaman form tersendiri (inspeksi.html) yang jauh lebih ringan */
 function linkInspeksi() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/index\.html$/, '') + 'inspeksi.html'; }
 if (MODE_P) location.replace(linkInspeksi() + (/^#\/(input|gardu)\/./.test(location.hash) ? '#/input/' + location.hash.split('/')[2] : ''));
-let PERAN = null;
+let PERAN = localStorage.getItem('sesiPeran') || null;
+const NAMA_PERAN = { admin: 'Admin', viewer: 'Viewer', petugas: 'Petugas Inspeksi' };
+function tampilPeran() {
+  document.body.dataset.peran = DEMO ? 'admin' : (PERAN || '');
+  const c = document.getElementById('peranChip'); if (!c) return;
+  const p = DEMO ? 'admin' : PERAN;
+  c.hidden = !p || localStorage.getItem('tanpaPin') === '1'; c.textContent = (NAMA_PERAN[p] || '').toUpperCase(); c.className = 'peran-chip ' + (p || '');
+  c.title = p === 'viewer' ? 'Akses Viewer: hanya melihat data' : p === 'admin' ? 'Akses Admin: melihat dan mengubah data' : '';
+}
 function applyMode() {
+  tampilPeran();
   document.body.classList.toggle('mode-petugas', MODE_P);
   const h = document.querySelector('.brand h1'); if (h) h.textContent = MODE_P ? 'INSPEKSI GARDU' : 'DATA GARDU';
   const d = document.getElementById('linkDashboard'); if (d) d.style.display = MODE_P && PERAN !== 'petugas' ? '' : 'none';
@@ -946,6 +961,8 @@ document.addEventListener('submit', async e => {
     }
     if (!r.success) throw new Error(r.message || 'PIN salah.');
     localStorage.setItem('kodeAkses', r.token); localStorage.setItem('sesiExp', r.exp); localStorage.setItem('sesiPeran', r.peran);
+    PERAN = r.peran; tampilPeran();
+    if (r.peran === 'petugas') { localStorage.setItem('modePetugas', '1'); btn.classList.remove('memeriksa'); btn.classList.add('berhasil'); btn.textContent = '✓ PIN Petugas, membuka Form Inspeksi…'; location.replace(linkInspeksi()); return; }
     tandaiAktif();
     berhasil = true;
     btn.classList.remove('memeriksa'); btn.classList.add('berhasil'); btn.textContent = '✓ PIN benar, membuka…';
@@ -962,15 +979,14 @@ document.addEventListener('submit', async e => {
 /* ---------- Sesi: kedaluwarsa & keluar otomatis bila tidak aktif ---------- */
 function hapusSesi() {
   ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir', LIST_KEY].forEach(k => localStorage.removeItem(k));
-  sessionStorage.removeItem('pinEdit');
-  S.detailCache = {};
+  S.detailCache = {}; PERAN = null; tampilPeran();
 }
 function sesiValid() {
   if (DEMO) return true;
   const t = localStorage.getItem('kodeAkses'), exp = +localStorage.getItem('sesiExp') || 0;
   const idle = ((CFG.IDLE_MENIT || {})[localStorage.getItem('sesiPeran')] || 30) * 60000;
   const akt = +localStorage.getItem('aktifTerakhir') || 0;
-  return !!t && /^t1\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
+  return !!t && /^t2\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
 }
 let aktifTimer = 0;
 function tandaiAktif() { const n = Date.now(); if (n - aktifTimer > 15000) { aktifTimer = n; localStorage.setItem('aktifTerakhir', n); } }
@@ -1445,7 +1461,7 @@ async function showDetail(kode) {
         <div class="muted">${esc(d.namaGardu)} · ${esc(d.penyulang)}${d.statusGardu && d.statusGardu !== 'AKTIF' ? ` · <span class="prio prio-P3">${d.statusGardu === 'TANPA TRAFO' ? 'Tanpa trafo (ompong)' : 'Baru, belum aktif'}</span>` : ''}</div>
       </div>
       <div class="actions">
-        <a class="btn btn-accent" href="#/input/${encodeURIComponent(d.kode)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Inspeksi</a>
+        <a class="btn btn-accent bisa-ubah" href="#/input/${encodeURIComponent(d.kode)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Inspeksi</a>
         <a class="btn" href="#/qr/${encodeURIComponent(d.kode)}">QR</a>
         ${hasCoord ? `<a class="btn" href="#/peta/${encodeURIComponent(d.kode)}">Lihat di peta</a>` : ''}
         ${mapsUrl ? `<a class="btn" href="${mapsUrl}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Navigasi</a>` : ''}
@@ -1456,10 +1472,10 @@ async function showDetail(kode) {
     </div>
 
     <div class="grid ident">
-      <div class="photo" id="photo">${d.foto ? `<img src="${esc(d.foto)}" alt="Foto gardu ${esc(d.kode)}" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='Foto tidak tersedia'">` : 'Belum ada foto'}</div>
+      <div><div class="photo" id="photo" style="position:relative">${(d.foto = (S.fotoBaru || {})[norm(d.kode)] || d.foto) ? `<img src="${esc(d.foto)}" alt="Foto gardu ${esc(d.kode)}" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('Foto tidak tersedia'))">` : 'Belum ada foto'}${isAdmin() ? `<button class="btn ganti-foto no-print" id="btnGantiFoto" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${d.foto ? 'Ganti foto' : 'Tambah foto'}</button>` : ''}</div><div id="gantiPanel"></div></div>
       <div class="card" id="identCard">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Identitas gardu</h3>
-          <button class="btn no-print" id="btnUbahIdent" style="height:32px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Ubah data</button></div>
+          ${isAdmin() ? `<button class="btn no-print" id="btnUbahIdent" style="height:32px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Ubah data</button>` : ''}</div>
         <div class="facts">
           ${fact('Nama gardu', esc(d.namaGardu))}
           ${fact('Alamat', esc(d.alamat))}
@@ -1510,9 +1526,44 @@ async function showDetail(kode) {
   $('#btnShare').addEventListener('click', () => menuBagikan(d));
   $('#btnPdf').addEventListener('click', () => pdfGardu(d, 'simpan'));
   bindHistoryHover();
-  $('#btnUbahIdent').addEventListener('click', () => formIdentitas(d));
+  if ($('#btnUbahIdent')) $('#btnUbahIdent').addEventListener('click', () => formIdentitas(d));
+  if ($('#btnGantiFoto')) $('#btnGantiFoto').addEventListener('click', () => pilihFotoGardu(d));
   const fk = body.querySelector('[data-fixkoor]');
-  if (fk) fk.addEventListener('click', e => { e.preventDefault(); formIdentitas(d, true); });
+  if (fk) fk.addEventListener('click', e => { e.preventDefault(); if (isAdmin()) formIdentitas(d, true); else toast('Mengubah koordinat perlu PIN Admin'); });
+}
+
+/* ---------- Ganti foto gardu penuh (Admin) ---------- */
+function pilihFotoGardu(d) {
+  const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });   // HP menawarkan kamera atau galeri
+  inp.addEventListener('change', async () => {
+    const file = inp.files && inp.files[0]; if (!file) return;
+    let data;
+    try { data = await compressImage(file, '', 1600); } catch (e) { return toast('File ini bukan foto yang bisa dibaca'); }
+    const p = $('#gantiPanel');
+    p.innerHTML = `<div class="card ganti-panel"><h3>Foto baru ${esc(d.kode)}</h3><img src="${data}" alt="Pratinjau foto baru">
+      <p class="sub">Foto lama tetap tersimpan di Google Drive. Penggantian dicatat di sheet LOG EDIT APLIKASI.</p>
+      <div class="field"><label>Nama Anda *</label><input id="gfOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
+      <div class="errors" id="gfErr"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="gfSimpan" type="button">Simpan foto</button><button class="btn" id="gfLain" type="button">Pilih foto lain</button><button class="btn" id="gfBatal" type="button">Batal</button></div></div>`;
+    p.scrollIntoView({ block: 'nearest' });
+    $('#gfBatal').onclick = () => { p.innerHTML = ''; };
+    $('#gfLain').onclick = () => pilihFotoGardu(d);
+    $('#gfSimpan').onclick = async () => {
+      const oleh = $('#gfOleh').value.trim(), err = $('#gfErr');
+      if (!oleh) { err.textContent = 'Isi nama Anda.'; err.classList.add('show'); return; }
+      const b = $('#gfSimpan'); b.disabled = true; b.textContent = 'Mengunggah…';
+      try {
+        const r = await apiPost('gantiFoto', { kode: d.kode, oleh, data: data.split(',')[1], mime: 'image/jpeg' });
+        localStorage.setItem('petugas', oleh);
+        toast(r.message || 'Foto diganti');
+        if (r.url) (S.fotoBaru = S.fotoBaru || {})[norm(d.kode)] = r.url;   // tampil langsung walau sheet belum selesai menghitung ulang
+        delete S.detailCache[norm(d.kode)];
+        await loadList(true);
+        route();
+      } catch (e) { err.textContent = 'Gagal: ' + e.message; err.classList.add('show'); b.disabled = false; b.textContent = 'Simpan foto'; }
+    };
+  });
+  inp.click();
 }
 
 /* Asal titik lokasi terakhir (dicatat form inspeksi): GPS HP petugas atau diketik manual */
@@ -1610,7 +1661,7 @@ function bindHistoryHover() {
   svg.addEventListener('mouseleave', () => { hx.setAttribute('opacity', 0); hideTip(); });
 }
 
-/* ---------- Ubah identitas gardu (PIN edit) ---------- */
+/* ---------- Ubah identitas gardu (hanya Admin) ---------- */
 function formIdentitas(d, fokusKoordinat) {
   const card = $('#identCard');
   const F = [['nama', 'Nama gardu', d.namaGardu], ['alamat', 'Alamat', d.alamat], ['penyulang', 'Penyulang', d.penyulang], ['merk', 'Merk trafo', d.merk], ['kapasitas', 'Kapasitas (kVA)', d.kapasitasKva],
@@ -1636,7 +1687,6 @@ function formIdentitas(d, fokusKoordinat) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px"><button type="button" class="btn" id="edGps">Pakai lokasi HP saat ini</button><button type="button" class="btn" id="edAlamat">Isi alamat dari titik koordinat</button></div>
     <div class="row2">
       <div class="field"><label>Nama Anda *</label><input id="edOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
-      ${isAdmin() ? '' : `<div class="field"><label>PIN edit *</label><input id="edPin" type="password" inputmode="numeric" autocomplete="off" value="${esc(sessionStorage.getItem('pinEdit') || '')}"></div>`}
     </div>
     <div class="errors" id="edErr"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="edSimpan">Simpan ke data sumber</button><button class="btn" id="edBatal">Batal</button></div>`;
@@ -1665,19 +1715,18 @@ function formIdentitas(d, fokusKoordinat) {
     const nilai = {};
     card.querySelectorAll('[data-ed]').forEach(i => { if (i.value.trim() !== awal[i.dataset.ed]) nilai[i.dataset.ed] = i.value.trim(); });
     if (nilai.latitude !== undefined || nilai.longitude !== undefined) { nilai.latitude = card.querySelector('[data-ed="latitude"]').value.trim(); nilai.longitude = card.querySelector('[data-ed="longitude"]').value.trim(); }
-    const err = $('#edErr'), oleh = $('#edOleh').value.trim(), pin = $('#edPin') ? $('#edPin').value.trim() : '';
-    const msg = !Object.keys(nilai).length ? 'Belum ada yang diubah.' : !oleh ? 'Isi nama Anda.' : !pin && !isAdmin() ? 'Isi PIN edit.' : '';
+    const err = $('#edErr'), oleh = $('#edOleh').value.trim();
+    const msg = !Object.keys(nilai).length ? 'Belum ada yang diubah.' : !oleh ? 'Isi nama Anda.' : '';
     if (msg) { err.textContent = msg; err.classList.add('show'); return; }
     const b = $('#edSimpan'); b.disabled = true; b.textContent = 'Menyimpan…';
     try {
-      const r = await apiPost('ubahIdentitas', { pinEdit: pin, data: { kode: d.kode, oleh, nilai } });
-      if (pin) sessionStorage.setItem('pinEdit', pin); localStorage.setItem('petugas', oleh);
+      const r = await apiPost('ubahIdentitas', { data: { kode: d.kode, oleh, nilai } });
+      localStorage.setItem('petugas', oleh);
       toast(r.message || 'Tersimpan');
       delete S.detailCache[norm(d.kode)];
       await loadList(true);
       route();
     } catch (e) {
-      if (/PIN/.test(e.message)) sessionStorage.removeItem('pinEdit');
       err.textContent = 'Gagal: ' + e.message; err.classList.add('show');
       b.disabled = false; b.textContent = 'Simpan ke data sumber';
     }
@@ -1777,7 +1826,7 @@ async function pdfGardu(d, mode) {
 /* =====================================================
    ADMIN: UBAH / HAPUS PENGUKURAN, UBAH KONDISI
    ===================================================== */
-function isAdmin() { return DEMO || PERAN === 'admin' || (!PERAN && localStorage.getItem('sesiPeran') === 'admin'); }
+function isAdmin() { return DEMO || PERAN === 'admin'; }
 function bukaModal(html) {
   const w = document.createElement('div'); w.className = 'modal-bg';
   w.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="max-width:560px">${html}</div>`;
@@ -2468,10 +2517,10 @@ fileInput.style.display = 'none';
 document.body.appendChild(fileInput);
 let camTarget = null;
 
-async function compressImage(file, stampText) {
+async function compressImage(file, stampText, maxPx) {
   const url = URL.createObjectURL(file);
   const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = url; });
-  const max = 1280, sc = Math.min(1, max / Math.max(img.width, img.height));
+  const max = maxPx || 1280, sc = Math.min(1, max / Math.max(img.width, img.height));
   const w = Math.round(img.width * sc), h = Math.round(img.height * sc);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'); g.drawImage(img, 0, 0, w, h);
@@ -2501,7 +2550,7 @@ async function handlePhoto(key, file) {
     f.local = dataUrl; f.status = 'mengunggah…'; f.id = null;
     refreshCell(key); focusCell(key);
     const isMeas = /^(j\d|v)/.test(key);
-    const res = await apiPost('uploadFoto', { data: dataUrl.split(',')[1], mime: 'image/jpeg', nama: FM.kode + '_' + key + '_' + Date.now(), field: key, ocr: isMeas });
+    const res = await apiPost('uploadFoto', { data: dataUrl.split(',')[1], mime: 'image/jpeg', kode: FM.kode, nama: FM.kode + '_' + key + '_' + Date.now(), field: key, ocr: isMeas });
     f.id = res.fileId; f.url = res.url; f.status = 'tersimpan';
     if (isMeas && res.ocr && res.ocr.angka != null) {
       const inp = document.querySelector(`[data-val="${key}"]`);
@@ -2716,7 +2765,7 @@ async function kirimItem(item, btn) {
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
     if (btn) btn.textContent = 'Mengunggah foto ' + (i + 1) + '/' + keys.length + '…';
-    const res = await apiPost('uploadFoto', { data: item.fotoLocal[k].split(',')[1], mime: 'image/jpeg', nama: item.kode + '_' + k + '_' + item.t, field: k, ocr: false });
+    const res = await apiPost('uploadFoto', { data: item.fotoLocal[k].split(',')[1], mime: 'image/jpeg', kode: item.kode, nama: item.kode + '_' + k + '_' + item.t, field: k, ocr: false });
     item.fotoIds[k] = res.fileId; delete item.fotoLocal[k];
     if (FM && FM.idKirim === item.id && FM.foto[k]) { FM.foto[k].id = res.fileId; FM.foto[k].url = res.url; }
     try { if (await ANTRI.all().then(a => a.some(x => x.id === item.id))) await ANTRI.put(item); } catch (e) {}
@@ -2924,6 +2973,7 @@ document.addEventListener('click', e => {
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
+  if (parts[0] === 'input' && PERAN === 'viewer' && !DEMO) { toast('Akses Viewer hanya untuk melihat data. Input inspeksi perlu PIN Petugas atau Admin.'); location.replace(parts[1] ? '#/gardu/' + parts[1] : '#/dashboard'); return; }
   const view = ['dashboard', 'peta', 'daftar', 'profil', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
   if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {}); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
@@ -3087,6 +3137,7 @@ const Demo = (() => {
     }, 250)),
     post: (action, body) => new Promise(ok => setTimeout(() => {
       if (action === 'uploadFoto') return ok({ success: true, fileId: 'demo' + Date.now(), url: '', ocr: /^v/.test(body.field) ? { angka: 225 + Math.round(Math.random() * 10), yakin: .9, info: 'ok' } : { angka: Math.round(Math.random() * 60 * 10) / 10, yakin: .9, info: 'ok' } });
+      if (action === 'gantiFoto') { const d = detail[norm(body.kode)]; if (d) d.foto = 'data:image/jpeg;base64,' + body.data; return ok({ success: true, message: 'Foto gardu diganti (demo).' }); }
       if (action === 'ubahIdentitas') {
         const d = detail[norm(body.data.kode)], n = body.data.nilai || {};
         if (d) { ['alamat', 'penyulang', 'merk', 'pangkal'].forEach(k => { if (n[k] !== undefined) d[k] = n[k]; }); if (n.kapasitas) { d.kapasitasKva = +n.kapasitas; d.capacity = n.kapasitas; } if (n.latitude) { d.latitude = +n.latitude; d.longitude = +n.longitude; } }

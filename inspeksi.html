@@ -613,7 +613,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 </style>
 <script>/* Kotak PIN langsung tampil bila belum masuk, sebelum isi halaman sempat disentuh */
 (function () { try { var p = 'fi_', t = localStorage.getItem(p + 'kodeAkses'), e = +localStorage.getItem(p + 'sesiExp') || 0, a = +localStorage.getItem(p + 'aktifTerakhir') || 0, i = ({ admin: 30, petugas: 60 }[localStorage.getItem(p + 'sesiPeran')] || 30) * 6e4, n = Date.now();
-  if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t1\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
+  if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t2\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
 </head>
 <body>
 
@@ -656,7 +656,7 @@ html, body { max-width: 100%; overflow-x: clip; }
   <form class="card" id="loginForm" autocomplete="off">
     <div class="brand-mark" style="margin:0 auto 10px;width:72px;height:72px;color:var(--brand)"><svg viewBox="82 67 348 348"><rect x="168" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="152" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="152" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="244" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="228" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="228" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="320" y="84" width="24" height="110" rx="8" fill="currentColor"/><rect x="304" y="108" width="56" height="18" rx="9" fill="currentColor"/><rect x="304" y="140" width="56" height="18" rx="9" fill="currentColor"/><rect x="134" y="178" width="244" height="220" rx="24" fill="#f5b800"/><rect x="90" y="214" width="28" height="148" rx="12" fill="#f5b800"/><rect x="394" y="214" width="28" height="148" rx="12" fill="#f5b800"/><rect x="110" y="240" width="30" height="22" rx="0" fill="#f5b800"/><rect x="110" y="314" width="30" height="22" rx="0" fill="#f5b800"/><rect x="372" y="240" width="30" height="22" rx="0" fill="#f5b800"/><rect x="372" y="314" width="30" height="22" rx="0" fill="#f5b800"/><rect x="167" y="292" width="42" height="72" rx="8" fill="#0a2f55"/><rect x="235" y="216" width="42" height="148" rx="8" fill="#0a2f55"/><rect x="303" y="256" width="42" height="108" rx="8" fill="#0a2f55"/></svg></div>
     <div style="text-align:center;margin-bottom:6px"><span class="mode-chip">FORM PETUGAS</span></div><h3 style="text-align:center">INSPEKSI GARDU</h3>
-    <p class="sub" style="text-align:center">PLN ULP Gunung Sitoli · Masukkan PIN</p>
+    <p class="sub" style="text-align:center">PLN ULP Gunung Sitoli · Masukkan PIN Petugas Inspeksi</p>
     <input id="loginKey" type="password" placeholder="PIN" inputmode="numeric" autocomplete="current-password">
     <div id="loginMsg"></div>
     <button class="btn primary" type="submit" style="width:100%;justify-content:center">Masuk</button>
@@ -677,7 +677,7 @@ const PAKAI_API_FORM = !!CFG.FORM_API_URL;   // false = sementara memakai API da
 const DEMO = false, MODE_P = true;
 let PERAN = null;
 const LIST_KEY = 'inspeksi_daftar_v1';
-const VERSI = '2.10';
+const VERSI = '2.11';
 const S = { items: [], byCode: {}, limits: { overload: 80, underload: 30, unbalanceTinggi: 20 }, detailCache: {}, config: {}, pertanyaan: [] };
 function linkPetugas() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/(index|inspeksi)\.html$/, '') + 'inspeksi.html'; }
 const STATUS = {
@@ -783,6 +783,7 @@ document.addEventListener('submit', async e => {
       r = await res.json();
     }
     if (!r.success) throw new Error(r.message || 'PIN salah.');
+    if (r.peran === 'viewer') throw new Error('PIN Viewer hanya untuk melihat Dashboard. Untuk inspeksi pakai PIN Petugas Inspeksi.');
     localStorage.setItem('fi_kodeAkses', r.token); localStorage.setItem('fi_sesiExp', r.exp); localStorage.setItem('fi_sesiPeran', r.peran);
     tandaiAktif();
     berhasil = true;
@@ -808,7 +809,7 @@ function sesiValid() {
   const t = localStorage.getItem('fi_kodeAkses'), exp = +localStorage.getItem('fi_sesiExp') || 0;
   const idle = ((CFG.IDLE_MENIT || {})[localStorage.getItem('fi_sesiPeran')] || 30) * 60000;
   const akt = +localStorage.getItem('fi_aktifTerakhir') || 0;
-  return !!t && /^t1\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
+  return !!t && /^t2\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
 }
 let aktifTimer = 0;
 function tandaiAktif() { const n = Date.now(); if (n - aktifTimer > 15000) { aktifTimer = n; localStorage.setItem('fi_aktifTerakhir', n); } }
@@ -862,7 +863,7 @@ async function loadList(refresh) {
 function applyList(data) {
   S.config = data.config || {};
   S.limits = Object.assign(S.limits, data.config || {});
-  if (data.peran) { PERAN = data.peran; ['#linkDashboard', '#linkPengaturan'].forEach(x => $(x).style.display = PERAN === 'admin' ? '' : 'none'); $('#peranInfo').textContent = 'Masuk sebagai ' + (PERAN === 'admin' ? 'admin' : 'petugas') + ' · versi ' + VERSI + ' ·'; if (location.hash.startsWith('#/pengaturan')) route(); }
+  if (data.peran) { PERAN = data.peran; ['#linkDashboard', '#linkPengaturan'].forEach(x => $(x).style.display = PERAN === 'admin' ? '' : 'none'); $('#peranInfo').textContent = 'Masuk sebagai ' + (PERAN === 'admin' ? 'Admin' : 'Petugas Inspeksi') + ' · versi ' + VERSI + ' ·'; if (location.hash.startsWith('#/pengaturan')) route(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.items = (data.items || []).map(it => Object.assign({}, it, { namaGardu: it.namaGardu || it.kode, jawaban: it.j ? bukaJawaban(it.j, data.kunci, data.opsiJ) : it.jawaban,
     lat: it.lat != null ? it.lat : it.latitude, lng: it.lng != null ? it.lng : it.longitude }));
@@ -1452,7 +1453,7 @@ async function handlePhoto(key, file) {
     f.local = dataUrl; f.status = 'mengunggah…'; f.id = null;
     refreshCell(key); focusCell(key);
     const isMeas = /^(j\d|v)/.test(key);
-    const res = await apiPost('uploadFoto', { data: dataUrl.split(',')[1], mime: 'image/jpeg', nama: FM.kode + '_' + key + '_' + Date.now(), field: key, ocr: isMeas });
+    const res = await apiPost('uploadFoto', { data: dataUrl.split(',')[1], mime: 'image/jpeg', kode: FM.kode, nama: FM.kode + '_' + key + '_' + Date.now(), field: key, ocr: isMeas });
     f.id = res.fileId; f.url = res.url; f.status = 'tersimpan';
     if (isMeas && res.ocr && res.ocr.angka != null) {
       const inp = document.querySelector(`[data-val="${key}"]`);
@@ -1678,7 +1679,7 @@ async function kirimItem(item, btn) {
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
     if (btn) btn.textContent = 'Mengunggah foto ' + (i + 1) + '/' + keys.length + '…';
-    const res = await apiPost('uploadFoto', { data: item.fotoLocal[k].split(',')[1], mime: 'image/jpeg', nama: item.kode + '_' + k + '_' + item.t, field: k, ocr: false });
+    const res = await apiPost('uploadFoto', { data: item.fotoLocal[k].split(',')[1], mime: 'image/jpeg', kode: item.kode, nama: item.kode + '_' + k + '_' + item.t, field: k, ocr: false });
     item.fotoIds[k] = res.fileId; delete item.fotoLocal[k];
     if (FM && FM.idKirim === item.id && FM.foto[k]) { FM.foto[k].id = res.fileId; FM.foto[k].url = res.url; }
     try { if (await ANTRI.all().then(a => a.some(x => x.id === item.id))) await ANTRI.put(item); } catch (e) {}
@@ -1824,8 +1825,8 @@ function showPengaturan() {
   const body = $('#inputBody');
   if (PERAN !== 'admin') {
     body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Pengaturan hanya untuk admin</h3>
-      <p class="sub">${PERAN ? 'Anda sedang masuk dengan <b>PIN petugas</b>.' : 'Peran Anda belum diketahui (daftar gardu belum termuat).'} Untuk mengubah daftar penyulang dan pertanyaan, keluar lalu masuk lagi dengan <b>PIN admin</b> (PIN_AKSES di sheet KONFIGURASI WEBAPP).</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="logout()">Keluar & masuk dengan PIN admin</button><a class="btn" href="#/input">Kembali ke form</a></div></div></div>`;
+      <p class="sub">${PERAN ? 'Anda sedang masuk dengan <b>PIN Petugas Inspeksi</b>.' : 'Peran Anda belum diketahui (daftar gardu belum termuat).'} Untuk mengubah daftar penyulang dan pertanyaan, keluar lalu masuk lagi dengan <b>PIN Admin</b> (PIN_ADMIN di sheet KONFIGURASI WEBAPP).</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="logout()">Keluar & masuk dengan PIN Admin</button><a class="btn" href="#/input">Kembali ke form</a></div></div></div>`;
     return;
   }
   if (!PAKAI_API_FORM) { body.innerHTML = '<div class="form-wrap"><div class="card empty">Pengaturan memerlukan FORM_API_URL (proyek Form Inspeksi) diisi di inspeksi.html.</div></div>'; return; }
