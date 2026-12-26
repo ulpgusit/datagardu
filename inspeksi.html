@@ -682,7 +682,7 @@ const PAKAI_API_FORM = !!CFG.FORM_API_URL;   // false = sementara memakai API da
 const DEMO = false, MODE_P = true;
 let PERAN = null;
 const LIST_KEY = 'inspeksi_daftar_v1';
-const VERSI = '2.11';
+const VERSI = '2.12';
 const S = { items: [], byCode: {}, limits: { overload: 80, underload: 30, unbalanceTinggi: 20 }, detailCache: {}, config: {}, pertanyaan: [] };
 function linkPetugas() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/(index|inspeksi)\.html$/, '') + 'inspeksi.html'; }
 const STATUS = {
@@ -809,12 +809,19 @@ function hapusSesi() {
   sessionStorage.removeItem('pinEdit');
   S.detailCache = {};
 }
+/* Halaman versi lama (tertahan di cache browser/GitHub) dengan server versi baru: muat ulang sekali tanpa cache */
+const VERSI_HALAMAN = 3;
+function cekVersiHalaman(v) {
+  if (!(v > VERSI_HALAMAN) || sessionStorage.getItem('muatUlangVersi') === String(v)) return;
+  sessionStorage.setItem('muatUlangVersi', String(v));
+  const u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.toString());
+}
 function sesiValid() {
   if (DEMO) return true;
   const t = localStorage.getItem('fi_kodeAkses'), exp = +localStorage.getItem('fi_sesiExp') || 0;
   const idle = ((CFG.IDLE_MENIT || {})[localStorage.getItem('fi_sesiPeran')] || 30) * 60000;
   const akt = +localStorage.getItem('fi_aktifTerakhir') || 0;
-  return !!t && /^t2\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
+  return !!t && /^t\d+\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
 }
 let aktifTimer = 0;
 function tandaiAktif() { const n = Date.now(); if (n - aktifTimer > 15000) { aktifTimer = n; localStorage.setItem('fi_aktifTerakhir', n); } }
@@ -854,7 +861,7 @@ async function loadList(refresh) {
     else {
       data = await api('list', refresh ? { refresh: '1' } : {});
       data.items = (data.items || []).map(it => ({ kode: it.kode, kodeAlias: it.kodeAlias, namaGardu: it.namaGardu, alamat: it.alamat, merk: it.merk, kapasitasKva: it.kapasitasKva, penyulang: it.penyulang }));
-      data = { items: data.items, pertanyaan: data.pertanyaan, config: data.config, updated: data.updated, peran: data.peran };
+      data = { items: data.items, pertanyaan: data.pertanyaan, config: data.config, updated: data.updated, peran: data.peran, versiHalaman: data.versiHalaman };
     }
     data.api = API;
     try { localStorage.setItem(LIST_KEY, JSON.stringify(data)); } catch (e) {}
@@ -868,6 +875,7 @@ async function loadList(refresh) {
 function applyList(data) {
   S.config = data.config || {};
   S.limits = Object.assign(S.limits, data.config || {});
+  cekVersiHalaman(data.versiHalaman);
   if (data.peran) { PERAN = data.peran; ['#linkDashboard', '#linkPengaturan'].forEach(x => $(x).style.display = PERAN === 'admin' ? '' : 'none'); $('#peranInfo').textContent = 'Masuk sebagai ' + (PERAN === 'admin' ? 'Admin' : 'Petugas Inspeksi') + ' · versi ' + VERSI + ' ·'; if (location.hash.startsWith('#/pengaturan')) route(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.items = (data.items || []).map(it => Object.assign({}, it, { namaGardu: it.namaGardu || it.kode, jawaban: it.j ? bukaJawaban(it.j, data.kunci, data.opsiJ) : it.jawaban,
@@ -1218,8 +1226,8 @@ function cellHtml(key, label, color, wajibFoto, value) {
   </div>`;
 }
 
-const STATUS_G = [['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TANPA TRAFO', 'Tanpa trafo (ompong / trafo dicabut)']];
-const STATUS_G_INFO = { 'BELUM AKTIF': 'Gardu sudah terpasang tetapi belum bertegangan: pengukuran arus & tegangan tidak diisi. Kondisi fisik tetap diperiksa.', 'TANPA TRAFO': 'Gardu tanpa trafo (ompong), termasuk trafo yang sudah dicabut atau dinonaktifkan: pengukuran dan pertanyaan trafo dilewati, daya dicatat OMPONG. Jangan menulis 0 untuk merk atau daya. Data gardu dan riwayat lamanya tetap tersimpan.' };
+const STATUS_G = [['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TIDAK BEROPERASI', 'Tidak beroperasi (trafo masih ada)'], ['TANPA TRAFO', 'Tanpa trafo (ompong / trafo dicabut)']];
+const STATUS_G_INFO = { 'TIDAK BEROPERASI': 'Trafo masih terpasang tetapi tidak beroperasi (tidak berbeban / tidak dipakai): pengukuran arus & tegangan dilewati. Merk, daya, foto gardu penuh, foto dalam PHB-TR, dan kondisi fisik tetap diisi karena trafo masih aset.', 'BELUM AKTIF': 'Gardu sudah terpasang tetapi belum bertegangan: pengukuran arus & tegangan tidak diisi. Kondisi fisik tetap diperiksa.', 'TANPA TRAFO': 'Gardu tanpa trafo (ompong), termasuk trafo yang sudah dicabut atau dinonaktifkan: pengukuran dan pertanyaan trafo dilewati, daya dicatat OMPONG. Jangan menulis 0 untuk merk atau daya. Data gardu dan riwayat lamanya tetap tersimpan.' };
 const ompong = () => FM.statusGardu === 'TANPA TRAFO';
 const ukurAktif = () => FM.statusGardu === 'AKTIF';
 /* Pertanyaan yang tampil untuk petugas (sesuai Pengaturan & status gardu) */
@@ -1365,7 +1373,7 @@ function renderForm(fromDraft) {
     <div class="card" data-tahap="5">
       <h3>Hasil hitung</h3>
       <div id="fHasil"></div>
-    </div>` : `<div class="card" data-tahap="5"><div class="tahap">Tahap 5 · Pengukuran</div><h3>Pengukuran</h3><p class="sub" style="margin:0">Tidak diisi karena gardu <b>${FM.statusGardu === 'TANPA TRAFO' ? 'tanpa trafo (ompong)' : 'belum aktif'}</b>. Ubah status gardu di atas bila keliru.</p></div>`}
+    </div>` : `<div class="card" data-tahap="5"><div class="tahap">Tahap 5 · Pengukuran</div><h3>Pengukuran</h3><p class="sub" style="margin:0">Tidak diisi karena gardu <b>${({ 'TANPA TRAFO': 'tanpa trafo (ompong)', 'TIDAK BEROPERASI': 'tidak beroperasi' })[FM.statusGardu] || 'belum aktif'}</b>. Ubah status gardu di atas bila keliru.</p></div>`}
 
     <div class="card" data-tahap="6">
       <div class="tahap">Tahap 6 · Tutup LVC & selesai</div>
@@ -1572,9 +1580,9 @@ function validasi() {
   const ada = ukurAktif() ? [0, 1, 2].filter(ji => FM.j[ji]) : [];
   if (ukurAktif() && !ada.length) err.push('Isi minimal satu jurusan.');
   { const arus = ada.flatMap(ji => FM.j[ji].slice(0, 3)).filter(v => v != null);
-    const saranOmpong = ' Bila trafo sudah tidak ada (dicabut/dinonaktifkan), pilih status "Tanpa trafo (ompong)" di Tahap 1.';
+    const saranOmpong = ' Pilih status di Tahap 1: "Tidak beroperasi (trafo masih ada)" bila trafo masih terpasang tetapi tidak dipakai, atau "Tanpa trafo (ompong)" bila trafo sudah tidak ada.';
     if (ukurAktif() && arus.length && arus.every(v => v === 0)) err.push('Semua arus fasa 0.' + saranOmpong);
-    if (!ompong() && /^0+$/.test(String(FM.aset.merk || '').trim())) { err.push('Merk trafo diisi 0.' + saranOmpong); mark('[data-asetf="merk"]'); } }
+    if (!ompong() && /^0+$/.test(String(FM.aset.merk || '').trim())) { err.push('Merk trafo diisi 0. Isi merk yang tertulis di trafo, atau bila trafo sudah tidak ada pilih "Tanpa trafo (ompong)" di Tahap 1.'); mark('[data-asetf="merk"]'); } }
   ada.forEach(ji => {
     FORM_FASA.slice(0, 3).forEach((f, i) => { if (FM.j[ji][i] == null) { err.push('Jurusan ' + jN[ji] + ' fasa ' + f + ' belum diisi (atau hapus jurusan itu).'); mark(`[data-cell="j${ji + 1}${f.toLowerCase()}"]`); } });
     const ntv = ntJur(ji); if (ntv.some(x => x == null)) { err.push('Rating NT-Fuse jurusan ' + jN[ji] + ' fasa ' + ['R', 'S', 'T'].filter((f, k) => ntv[k] == null).join(', ') + ' belum dipilih.'); mark(`[data-ntbox="${ji}"]`); }
@@ -1645,7 +1653,7 @@ async function simpanForm(tunda) {
     selesai(`<div class="form-wrap"><div class="card" style="text-align:center">
       <div style="font-size:var(--fs-8)">✓</div><h3>Inspeksi ${esc(r.kode)} tersimpan${stG === 'AKTIF' ? ' (' + r.jenis + ')' : ''}</h3>
       ${otomatis ? `<div class="kode-baru"><small>Kode gardu ${r.kodeBerubah ? '(diganti karena ' + esc(r.kodeBerubah) + ' sudah dipakai petugas lain)' : ''}</small><b>${esc(r.kode)}</b><small>${tertulis ? (r.kodeBerubah ? '<b class="st-over">Perbaiki tulisan di gardu menjadi ' + esc(r.kode) + '</b>' : 'Sudah ditulis di gardu') : 'Belum tertulis di lapangan, dicatat untuk ditulis kemudian'}</small></div>` : ''}
-      <p class="sub">${stG === 'AKTIF' ? `Beban ${fmt(h.kva, 1)} kVA · ${h.persen == null ? '–' : fmt(h.persen, 1) + '%'} · unbalance ${fmt(h.unbalance, 1)}%` : stG === 'BELUM AKTIF' ? 'Status: baru, belum aktif' : 'Status: tanpa trafo (ompong)'}</p>
+      <p class="sub">${stG === 'AKTIF' ? `Beban ${fmt(h.kva, 1)} kVA · ${h.persen == null ? '–' : fmt(h.persen, 1) + '%'} · unbalance ${fmt(h.unbalance, 1)}%` : stG === 'BELUM AKTIF' ? 'Status: baru, belum aktif' : stG === 'TIDAK BEROPERASI' ? 'Status: tidak beroperasi (trafo masih ada)' : 'Status: tanpa trafo (ompong)'}</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <a class="btn primary no-petugas" href="#/gardu/${encodeURIComponent(r.kode)}">Lihat gardu</a>
         <a class="btn" href="#/input">Inspeksi gardu lain</a>

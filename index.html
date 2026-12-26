@@ -675,6 +675,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         <option value="under">Underload</option>
         <option value="nodata">Belum ada data</option>
         <option value="ompong">Tanpa trafo (ompong)</option>
+        <option value="nonaktif">Tidak beroperasi</option>
       </select>
       <span class="muted" id="mapInfo"></span>
     </div>
@@ -700,6 +701,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         <option value="unbal">Unbalance tinggi</option>
         <option value="nodata">Belum ada data</option>
         <option value="ompong">Tanpa trafo (ompong)</option>
+        <option value="nonaktif">Tidak beroperasi</option>
       </select>
       <button class="btn" id="btnCsv" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>Unduh CSV
@@ -858,9 +860,12 @@ const STATUS = {
   under:   { label: 'Underload',       icon: '▼', cls: 'st-under' },
   unknown: { label: 'Tidak diketahui', icon: '?', cls: 'st-unknown' },
   nodata:  { label: 'Belum ada data',  icon: '–', cls: 'st-nodata' },
-  ompong:  { label: 'Tanpa trafo (ompong)', icon: '○', cls: 'st-nodata' }
+  ompong:  { label: 'Tanpa trafo (ompong)', icon: '○', cls: 'st-nodata' },
+  nonaktif: { label: 'Tidak beroperasi', icon: '⏸', cls: 'st-nodata' }
 };
-const STATUS_ORDER = ['over', 'normal', 'under', 'nodata', 'ompong'];
+const STATUS_ORDER = ['over', 'normal', 'under', 'nodata', 'ompong', 'nonaktif'];
+const STATUS_GARDU_OPSI = [['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TIDAK BEROPERASI', 'Tidak beroperasi (trafo masih ada)'], ['TANPA TRAFO', 'Tanpa trafo (ompong)']];
+const labelStatusGardu = v => (STATUS_GARDU_OPSI.find(x => x[0] === v) || [, 'Aktif'])[1];
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -997,7 +1002,14 @@ function sesiValid() {
   const t = localStorage.getItem('kodeAkses'), exp = +localStorage.getItem('sesiExp') || 0;
   const idle = ((CFG.IDLE_MENIT || {})[localStorage.getItem('sesiPeran')] || 30) * 60000;
   const akt = +localStorage.getItem('aktifTerakhir') || 0;
-  return !!t && /^t2\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
+  return !!t && /^t\d+\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
+}
+/* Halaman versi lama (tertahan di cache browser/GitHub) dengan server versi baru: muat ulang sekali tanpa cache */
+const VERSI_HALAMAN = 3;
+function cekVersiHalaman(v) {
+  if (!(v > VERSI_HALAMAN) || sessionStorage.getItem('muatUlangVersi') === String(v)) return;
+  sessionStorage.setItem('muatUlangVersi', String(v));
+  const u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.toString());
 }
 let aktifTimer = 0;
 function tandaiAktif() { const n = Date.now(); if (n - aktifTimer > 15000) { aktifTimer = n; localStorage.setItem('aktifTerakhir', n); } }
@@ -1061,6 +1073,7 @@ function applyList(data) {
   S.limits = Object.assign(S.limits, data.config || {});
   S.config = data.config || {};
   const adaPertanyaan = (S.pertanyaan || []).length;
+  cekVersiHalaman(data.versiHalaman);
   if (data.peran) { PERAN = data.peran; if (PERAN === 'petugas' && !MODE_P) { localStorage.setItem('modePetugas', '1'); location.replace(linkInspeksi()); return; } applyMode(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.temuanPrio = data.temuanPrio || null; S.temuanBeban = data.temuanBeban || null;
@@ -1087,9 +1100,9 @@ function renderDashboard() {
   const it = S.items, L = S.limits;
   if (!it.length) { $('#dashBody').innerHTML = '<div class="card empty">Belum ada data gardu.</div>'; return; }
 
-  const cnt = { over: 0, normal: 0, under: 0, nodata: 0, ompong: 0 };
+  const cnt = { over: 0, normal: 0, under: 0, nodata: 0, ompong: 0, nonaktif: 0 };
   it.forEach(x => cnt[statusKey(x)]++);
-  const cekOmp = it.filter(x => x.cekOmpong);
+  const cekOmp = it.filter(x => x.cekOmpong), nonaktif = it.filter(x => x.status === 'nonaktif');
   const totalKva = it.reduce((a, x) => a + (x.kapasitasKva || 0), 0);
   const unbal = it.filter(x => x.unbalanceMaks != null && x.unbalanceMaks > L.unbalanceTinggi);
   const now = Date.now(), SIX = 182 * 864e5;
@@ -1110,7 +1123,7 @@ function renderDashboard() {
   const temList = Object.entries(grp).sort((a, b) => a[1].p.localeCompare(b[1].p) || b[1].n - a[1].n);
   const maxTem = Math.max(1, ...temList.map(t => t[1].n));
   const maxPrio = Math.max(1, ...Object.values(prioCnt));
-  const stale = it.filter(x => x.tsTerakhir && now - x.tsTerakhir > SIX && x.status !== 'ompong');
+  const stale = it.filter(x => x.tsTerakhir && now - x.tsTerakhir > SIX && x.status !== 'ompong' && x.status !== 'nonaktif');
   const withLoad = it.filter(x => x.bebanMaksPersen != null);
   const avgLoad = withLoad.length ? withLoad.reduce((a, x) => a + x.bebanMaksPersen, 0) / withLoad.length : null;
   const pct = n => it.length ? Math.round(n / it.length * 100) + '% dari gardu' : '';
@@ -1133,7 +1146,7 @@ function renderDashboard() {
 
   // --- Per penyulang (stacked) ---
   const byP = {};
-  it.forEach(x => { const p = x.penyulang || '-'; (byP[p] = byP[p] || { over: 0, normal: 0, under: 0, nodata: 0, ompong: 0, n: 0, kva: 0 }); byP[p][statusKey(x)]++; byP[p].n++; byP[p].kva += x.kapasitasKva || 0; });
+  it.forEach(x => { const p = x.penyulang || '-'; (byP[p] = byP[p] || { over: 0, normal: 0, under: 0, nodata: 0, ompong: 0, nonaktif: 0, n: 0, kva: 0 }); byP[p][statusKey(x)]++; byP[p].n++; byP[p].kva += x.kapasitasKva || 0; });
   const plist = Object.entries(byP).sort((a, b) => b[1].n - a[1].n);
   const maxP = Math.max(1, ...plist.map(p => p[1].n));
   const penyBars = plist.map(([p, v]) => `
@@ -1170,13 +1183,16 @@ function renderDashboard() {
       ${kpi(STATUS.normal.icon + ' Normal', fmt(cnt.normal), pct(cnt.normal), 'normal', 'bg-normal')}
       ${kpi(STATUS.under.icon + ' Underload', fmt(cnt.under), pct(cnt.under), 'under', 'bg-under')}
       ${kpi('Unbalance &gt; ' + L.unbalanceTinggi + '%', fmt(unbal.length), pct(unbal.length), 'unbal')}
-      ${kpi('Inspeksi &gt; 6 bulan', fmt(stale.length), cnt.nodata + ' gardu belum ada data' + (cnt.ompong ? ' · ' + cnt.ompong + ' ompong' : ''), null)}
+      ${kpi('Inspeksi &gt; 6 bulan', fmt(stale.length), cnt.nodata + ' gardu belum ada data' + (cnt.ompong ? ' · ' + cnt.ompong + ' ompong' : '') + (cnt.nonaktif ? ' · ' + cnt.nonaktif + ' tidak beroperasi' : ''), null)}
       ${kpi('Prioritas P0 darurat', fmt(prioCnt.P0), (prioCnt.P1 || 0) + ' gardu P1 kritis', 'prio:P0', 'bg-P0')}
     </div>
 
-    ${cekOmp.length ? `<div class="card" id="cardCekOmpong"><h3>Mungkin tanpa trafo, perlu dikonfirmasi (${cekOmp.length})</h3>
-      <p class="sub">Merk atau daya tercatat 0, atau pengukuran terakhir semuanya 0. Bila trafo memang sudah tidak ada, buka gardunya lalu Admin pilih status <b>Tanpa trafo (ompong)</b> di Ubah data. Riwayat lama tidak dihapus.</p>
+    ${cekOmp.length ? `<div class="card" id="cardCekOmpong"><h3>Status gardu perlu dikonfirmasi (${cekOmp.length})</h3>
+      <p class="sub">Merk atau daya tercatat 0, atau pengukuran terakhir semuanya 0. Cek ke lapangan, lalu Admin pilih status di Ubah data: <b>Tidak beroperasi</b> bila trafo masih terpasang, atau <b>Tanpa trafo (ompong)</b> bila trafo sudah tidak ada. Riwayat lama tidak dihapus.</p>
       <div class="chips">${cekOmp.map(x => `<a class="chip" href="#/gardu/${encodeURIComponent(x.kode)}" title="${esc(x.cekOmpong)}">${esc(x.kode)} <small class="muted">${esc(x.cekOmpong)}</small></a>`).join('')}</div></div>` : ''}
+    ${nonaktif.length ? `<div class="card" id="cardNonaktif"><h3>Trafo tidak beroperasi, bisa dipindahkan (${nonaktif.length} · ${fmt(nonaktif.reduce((a, x) => a + (x.kapasitasKva || 0), 0))} kVA)</h3>
+      <p class="sub">Trafo masih terpasang tetapi tidak dipakai. Bisa dipertimbangkan untuk dipindahkan ke gardu lain yang membutuhkan.</p>
+      <div class="chips">${nonaktif.map(x => `<a class="chip" href="#/gardu/${encodeURIComponent(x.kode)}">${esc(x.kode)} <small class="muted">${x.kapasitasKva ? fmt(x.kapasitasKva) + ' kVA' : ''} ${esc(x.merk && x.merk !== '-' ? x.merk : '')}</small></a>`).join('')}</div></div>` : ''}
     <div class="grid two">
       <div class="card">
         <h3>Status beban gardu</h3>
@@ -1386,7 +1402,7 @@ function renderMap() {
     const lat = parseFloat(x.latitude), lng = parseFloat(x.longitude);
     if (!isFinite(lat) || !isFinite(lng) || !lat || !lng) { noCoord++; return; }
     const k = statusKey(x);
-    const m = L.circleMarker([lat, lng], { radius: 7, weight: 2, color: '#fff', fillColor: css('--' + ({ over: 'bad', normal: 'ok', under: 'warn', nodata: 'none', ompong: 'none' })[k]), fillOpacity: 1 });
+    const m = L.circleMarker([lat, lng], { radius: 7, weight: 2, color: '#fff', fillColor: css('--' + ({ over: 'bad', normal: 'ok', under: 'warn', nodata: 'none', ompong: 'none', nonaktif: 'none' })[k]), fillOpacity: 1 });
     m.bindPopup(`<b>${esc(x.kode)}</b> · ${esc(x.namaGardu)}<br>${esc(x.penyulang)} · ${fmt(x.kapasitasKva)} kVA<br>Beban: <b>${fmt(x.bebanMaksPersen, 1)}%</b> · ${STATUS[k].icon} ${STATUS[k].label}<br><small>${/^GPS/i.test(x.koordinatSumber || '') ? '📍 Titik dari GPS HP' : /MANUAL/i.test(x.koordinatSumber || '') ? '✍ Titik diketik manual' : 'Asal titik belum tercatat'}</small><br><a href="#/gardu/${encodeURIComponent(x.kode)}">Lihat detail →</a>`);
     m.addTo(S.markers); S.markerBy[norm(x.kode)] = m; pts.push([lat, lng]); shown++;
   });
@@ -1473,7 +1489,7 @@ async function showDetail(kode) {
     <div class="detail-head">
       <div>
         <h2>${esc(d.kode)}</h2><div class="head-status"><span class="lbl">Status beban</span>${badge(statusKey(d))}<span class="lbl">Prioritas HAR</span>${prioSel(d)}</div>
-        <div class="muted">${esc(d.namaGardu)} · ${esc(d.penyulang)}${d.statusGardu && d.statusGardu !== 'AKTIF' ? ` · <span class="prio prio-P3">${d.statusGardu === 'TANPA TRAFO' ? 'Tanpa trafo (ompong)' : 'Baru, belum aktif'}</span>` : ''}</div>
+        <div class="muted">${esc(d.namaGardu)} · ${esc(d.penyulang)}${d.statusGardu && d.statusGardu !== 'AKTIF' ? ` · <span class="prio prio-P3">${labelStatusGardu(d.statusGardu)}</span>` : ''}</div>
       </div>
       <div class="actions">
         <a class="btn btn-accent bisa-ubah" href="#/input/${encodeURIComponent(d.kode)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Inspeksi</a>
@@ -1487,7 +1503,8 @@ async function showDetail(kode) {
     </div>
 
     ${d.status === 'ompong' ? `<div class="banner show no-print" style="margin:0 0 12px">Gardu ini <b>tanpa trafo (ompong)</b>${d.statusOleh ? ', ditetapkan oleh ' + esc(d.statusOleh) + (d.statusTs ? ' pada ' + fmtDate(d.statusTs) : '') : ''}. Tidak dihitung dalam status beban dan jadwal pengukuran. Riwayat pengukuran lama tetap tersimpan di bawah. Bila trafo dipasang lagi, inspeksi baru dengan status Aktif mengembalikannya.</div>` : ''}
-    ${d.cekOmpong ? `<div class="banner show no-print" style="margin:0 0 12px;background:rgba(240,140,0,.12);border-color:var(--warn)">Perlu dikonfirmasi: ${esc(d.cekOmpong)}. Bila trafo sudah tidak ada, ${isAdmin() ? 'tekan <b>Ubah data</b> lalu pilih status <b>Tanpa trafo (ompong)</b>' : 'minta Admin menetapkan status Tanpa trafo (ompong)'}. Riwayat lama tidak dihapus.</div>` : ''}
+    ${d.status === 'nonaktif' ? `<div class="banner show no-print" style="margin:0 0 12px">Trafo gardu ini <b>tidak beroperasi</b> (trafo masih terpasang)${d.statusOleh ? ', ditetapkan oleh ' + esc(d.statusOleh) + (d.statusTs ? ' pada ' + fmtDate(d.statusTs) : '') : ''}. Tidak dihitung dalam status beban dan jadwal pengukuran, dan masuk daftar trafo yang bisa dipindahkan. Riwayat lama tetap tersimpan. Inspeksi baru dengan status Aktif mengembalikannya.</div>` : ''}
+    ${d.cekOmpong ? `<div class="banner show no-print" style="margin:0 0 12px;background:rgba(240,140,0,.12);border-color:var(--warn)">Perlu dikonfirmasi: ${esc(d.cekOmpong)}. ${isAdmin() ? 'Setelah dicek, tekan <b>Ubah data</b> lalu pilih status' : 'Setelah dicek, Admin bisa menetapkan status'} <b>Tidak beroperasi</b> (trafo masih terpasang) atau <b>Tanpa trafo (ompong)</b> (trafo sudah tidak ada). Riwayat lama tidak dihapus.</div>` : ''}
     <div class="grid ident">
       <div><div class="photo" id="photo" style="position:relative">${(d.foto = (S.fotoBaru || {})[norm(d.kode)] || d.foto) ? `<img src="${esc(d.foto)}" alt="Foto gardu ${esc(d.kode)}" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('Foto tidak tersedia'))">` : 'Belum ada foto'}${isAdmin() ? `<button class="btn ganti-foto no-print" id="btnGantiFoto" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${d.foto ? 'Ganti foto' : 'Tambah foto'}</button>` : ''}</div><div id="gantiPanel"></div></div>
       <div class="card" id="identCard">
@@ -1697,7 +1714,7 @@ function formIdentitas(d, fokusKoordinat) {
   card.innerHTML = `<h3>Ubah identitas ${esc(d.kode)}${d.namaGardu && norm(d.namaGardu) !== norm(d.kode) && d.namaGardu !== '-' ? ' <span class="muted" style="font-weight:600">· nama ' + esc(d.namaGardu) + '</span>' : ''}</h3>
     <p class="sub">Perubahan ditulis ke data sumber dan dicatat di sheet LOG EDIT APLIKASI: ke Form Responses 1 bila data terbaru gardu ini berasal dari form, atau ke Rekap Responses untuk data lama yang diketik langsung. Sel hasil rumus tidak pernah ditimpa.</p>
     ${kodeAneh ? `<div class="banner show" style="margin:0 0 10px;background:var(--warn-bg, rgba(240,140,0,.12));border-color:var(--warn)"><b>Kode gardu "${esc(d.kode)}" tidak sesuai format</b> (contoh: LH 075). Kemungkinan salah ketik saat mengisi Google Form, sehingga tercatat sebagai gardu tersendiri. Perubahan di sini hanya masuk ke data berkode "${esc(d.kode)}" ini, tidak ke gardu lain. Kode tidak bisa diubah dari aplikasi: perbaiki kolom kode gardu di sheet <b>Form Responses 1</b> pada baris kiriman itu. Jangan mengetik di Rekap Responses bila sel di sana hasil rumus.</div>` : ''}
-    <div class="row2"><div class="field"><label>Status gardu</label><select id="edStatus">${[['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TANPA TRAFO', 'Tanpa trafo (ompong)']].map(([v, l]) => `<option value="${v}" ${v === (d.statusGardu || 'AKTIF') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <div class="row2"><div class="field"><label>Status gardu</label><select id="edStatus">${STATUS_GARDU_OPSI.map(([v, l]) => `<option value="${v}" ${v === (d.statusGardu || 'AKTIF') ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <small class="muted" style="display:block;margin-top:4px">Status disimpan sebagai catatan Admin, data lama tidak dihapus. Inspeksi berikutnya dengan status lain akan menggantikannya.</small></div></div>
     <div class="row2">${F.map(([k, l]) => k === 'konstruksi'
       ? `<div class="field"><label>${l}</label><select data-ed="konstruksi"><option value="">–</option>${opsiKons.concat(tampil.konstruksi && !opsiKons.includes(tampil.konstruksi) ? [tampil.konstruksi] : []).map(o => `<option ${o === tampil.konstruksi ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`
@@ -2088,7 +2105,7 @@ function renderJadwal() {
   const now = Date.now(), iv = months * 30.44 * 864e5, soon = 30 * 864e5;
   const cat = x => !x.tsTerakhir ? 'belum' : now - x.tsTerakhir > iv ? 'telat' : now - x.tsTerakhir > iv - soon ? 'segera' : 'aman';
   const CAT = { belum: ['Belum pernah', 'bg-nodata', 'st-nodata'], telat: ['Terlambat', 'bg-over', 'st-over'], segera: ['Segera (≤30 hari)', 'bg-under', 'st-under'], aman: ['Aman', 'bg-normal', 'st-normal'] };
-  const items = S.items.filter(x => (!p || x.penyulang === p) && x.status !== 'ompong').map(x => Object.assign({ _c: cat(x) }, x));   // gardu ompong tidak dijadwalkan pengukuran
+  const items = S.items.filter(x => (!p || x.penyulang === p) && x.status !== 'ompong' && x.status !== 'nonaktif').map(x => Object.assign({ _c: cat(x) }, x));   // gardu ompong / tidak beroperasi tidak dijadwalkan pengukuran
   const by = {};
   items.forEach(x => { const k = x.penyulang || '-'; (by[k] = by[k] || { belum: [], telat: [], segera: [], aman: [] })[x._c].push(x); });
   const keys = Object.keys(by).sort();
@@ -2887,7 +2904,7 @@ function atributAset(x, k) {
     case 'penyulang': return kosongV(x.penyulang).toUpperCase() || KOSONG;
     case 'tap': { const t = kosongV(x.tap); return t ? 'Tap ' + t : KOSONG; }
     case 'kabel': return kosongV(x.kabel).toUpperCase() || KOSONG;
-    case 'status': return ({ AKTIF: 'Aktif', 'BELUM AKTIF': 'Baru, belum aktif', 'TANPA TRAFO': 'Tanpa trafo (ompong)' })[x.statusGardu] || 'Aktif';
+    case 'status': return x.statusGardu && x.statusGardu !== 'AKTIF' ? labelStatusGardu(x.statusGardu) : 'Aktif';
     case 'milik': { const m = kosongV(x.kepemilikan); return !m || /^PLN$/i.test(m) ? 'PLN' : 'Pelanggan: ' + m.toUpperCase(); }
     case 'mimir': return /ADA \(/.test(x.mimir || '') ? 'Ada mimir' : 'Tidak';
     default: return '';
