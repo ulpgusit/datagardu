@@ -605,6 +605,11 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 </style>
 <script>/* Kotak PIN langsung tampil bila belum masuk, sebelum isi halaman sempat disentuh */
+(function () { try { var L = localStorage, q = function (k) { return L.getItem(k); }, n0 = Date.now();
+  /* Sesi Admin dari halaman Inspeksi terbawa ke sini (PIN tidak perlu diketik dua kali) */
+  if (!(/^t2\./.test(q('kodeAkses') || '') && n0 < (+q('sesiExp') || 0)) && q('fi_sesiPeran') === 'admin' && /^t2\./.test(q('fi_kodeAkses') || '') && n0 < (+q('fi_sesiExp') || 0) && n0 - (+q('fi_aktifTerakhir') || 0) < 30 * 6e4)
+    ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'].forEach(function (k) { L.setItem(k, q('fi_' + k)); });
+} catch (x) {} })();
 (function () { try { var p = '', t = localStorage.getItem(p + 'kodeAkses'), e = +localStorage.getItem(p + 'sesiExp') || 0, a = +localStorage.getItem(p + 'aktifTerakhir') || 0, i = ({ admin: 30, viewer: 60, petugas: 60 }[localStorage.getItem(p + 'sesiPeran')] || 30) * 6e4, n = Date.now();
   if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t2\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
 </head>
@@ -669,6 +674,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         <option value="normal">Normal</option>
         <option value="under">Underload</option>
         <option value="nodata">Belum ada data</option>
+        <option value="ompong">Tanpa trafo (ompong)</option>
       </select>
       <span class="muted" id="mapInfo"></span>
     </div>
@@ -693,6 +699,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         <option value="under">Beban underload</option>
         <option value="unbal">Unbalance tinggi</option>
         <option value="nodata">Belum ada data</option>
+        <option value="ompong">Tanpa trafo (ompong)</option>
       </select>
       <button class="btn" id="btnCsv" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>Unduh CSV
@@ -812,7 +819,10 @@ const params = new URLSearchParams(location.search);
 if (params.has('petugas')) localStorage.setItem('modePetugas', params.get('petugas') === '0' ? '0' : '1');
 let MODE_P = localStorage.getItem('modePetugas') === '1';
 /* Petugas memakai halaman form tersendiri (inspeksi.html) yang jauh lebih ringan */
-function linkInspeksi() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/index\.html$/, '') + 'inspeksi.html'; }
+/* Halaman Inspeksi Gardu (inspeksi.html) adalah satu-satunya form inspeksi. Dibuka dari alamat yang sama dengan dashboard
+   supaya antrean kirim, draf, dan sesi Admin/Petugas terbawa (penyimpanan HP sama). */
+function linkInspeksi() { return (/^https?:/.test(location.href) ? location.href : (CFG.PUBLIC_URL || location.href)).replace(/[?#].*$/, '').replace(/index\.html$/, '') + 'inspeksi.html'; }
+function bukaInspeksi(kode, extra) { location.href = linkInspeksi() + (extra || '') + (kode ? '#/input/' + encodeURIComponent(kode) : '#/input'); }
 if (MODE_P) location.replace(linkInspeksi() + (/^#\/(input|gardu)\/./.test(location.hash) ? '#/input/' + location.hash.split('/')[2] : ''));
 let PERAN = localStorage.getItem('sesiPeran') || null;
 const NAMA_PERAN = { admin: 'Admin', viewer: 'Viewer', petugas: 'Petugas Inspeksi' };
@@ -847,9 +857,10 @@ const STATUS = {
   normal:  { label: 'Normal',          icon: '✓', cls: 'st-normal' },
   under:   { label: 'Underload',       icon: '▼', cls: 'st-under' },
   unknown: { label: 'Tidak diketahui', icon: '?', cls: 'st-unknown' },
-  nodata:  { label: 'Belum ada data',  icon: '–', cls: 'st-nodata' }
+  nodata:  { label: 'Belum ada data',  icon: '–', cls: 'st-nodata' },
+  ompong:  { label: 'Tanpa trafo (ompong)', icon: '○', cls: 'st-nodata' }
 };
-const STATUS_ORDER = ['over', 'normal', 'under', 'nodata'];
+const STATUS_ORDER = ['over', 'normal', 'under', 'nodata', 'ompong'];
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1076,8 +1087,9 @@ function renderDashboard() {
   const it = S.items, L = S.limits;
   if (!it.length) { $('#dashBody').innerHTML = '<div class="card empty">Belum ada data gardu.</div>'; return; }
 
-  const cnt = { over: 0, normal: 0, under: 0, nodata: 0 };
+  const cnt = { over: 0, normal: 0, under: 0, nodata: 0, ompong: 0 };
   it.forEach(x => cnt[statusKey(x)]++);
+  const cekOmp = it.filter(x => x.cekOmpong);
   const totalKva = it.reduce((a, x) => a + (x.kapasitasKva || 0), 0);
   const unbal = it.filter(x => x.unbalanceMaks != null && x.unbalanceMaks > L.unbalanceTinggi);
   const now = Date.now(), SIX = 182 * 864e5;
@@ -1098,7 +1110,7 @@ function renderDashboard() {
   const temList = Object.entries(grp).sort((a, b) => a[1].p.localeCompare(b[1].p) || b[1].n - a[1].n);
   const maxTem = Math.max(1, ...temList.map(t => t[1].n));
   const maxPrio = Math.max(1, ...Object.values(prioCnt));
-  const stale = it.filter(x => x.tsTerakhir && now - x.tsTerakhir > SIX);
+  const stale = it.filter(x => x.tsTerakhir && now - x.tsTerakhir > SIX && x.status !== 'ompong');
   const withLoad = it.filter(x => x.bebanMaksPersen != null);
   const avgLoad = withLoad.length ? withLoad.reduce((a, x) => a + x.bebanMaksPersen, 0) / withLoad.length : null;
   const pct = n => it.length ? Math.round(n / it.length * 100) + '% dari gardu' : '';
@@ -1121,7 +1133,7 @@ function renderDashboard() {
 
   // --- Per penyulang (stacked) ---
   const byP = {};
-  it.forEach(x => { const p = x.penyulang || '-'; (byP[p] = byP[p] || { over: 0, normal: 0, under: 0, nodata: 0, n: 0, kva: 0 }); byP[p][statusKey(x)]++; byP[p].n++; byP[p].kva += x.kapasitasKva || 0; });
+  it.forEach(x => { const p = x.penyulang || '-'; (byP[p] = byP[p] || { over: 0, normal: 0, under: 0, nodata: 0, ompong: 0, n: 0, kva: 0 }); byP[p][statusKey(x)]++; byP[p].n++; byP[p].kva += x.kapasitasKva || 0; });
   const plist = Object.entries(byP).sort((a, b) => b[1].n - a[1].n);
   const maxP = Math.max(1, ...plist.map(p => p[1].n));
   const penyBars = plist.map(([p, v]) => `
@@ -1158,10 +1170,13 @@ function renderDashboard() {
       ${kpi(STATUS.normal.icon + ' Normal', fmt(cnt.normal), pct(cnt.normal), 'normal', 'bg-normal')}
       ${kpi(STATUS.under.icon + ' Underload', fmt(cnt.under), pct(cnt.under), 'under', 'bg-under')}
       ${kpi('Unbalance &gt; ' + L.unbalanceTinggi + '%', fmt(unbal.length), pct(unbal.length), 'unbal')}
-      ${kpi('Inspeksi &gt; 6 bulan', fmt(stale.length), cnt.nodata + ' gardu belum ada data', null)}
+      ${kpi('Inspeksi &gt; 6 bulan', fmt(stale.length), cnt.nodata + ' gardu belum ada data' + (cnt.ompong ? ' · ' + cnt.ompong + ' ompong' : ''), null)}
       ${kpi('Prioritas P0 darurat', fmt(prioCnt.P0), (prioCnt.P1 || 0) + ' gardu P1 kritis', 'prio:P0', 'bg-P0')}
     </div>
 
+    ${cekOmp.length ? `<div class="card" id="cardCekOmpong"><h3>Mungkin tanpa trafo, perlu dikonfirmasi (${cekOmp.length})</h3>
+      <p class="sub">Merk atau daya tercatat 0, atau pengukuran terakhir semuanya 0. Bila trafo memang sudah tidak ada, buka gardunya lalu Admin pilih status <b>Tanpa trafo (ompong)</b> di Ubah data. Riwayat lama tidak dihapus.</p>
+      <div class="chips">${cekOmp.map(x => `<a class="chip" href="#/gardu/${encodeURIComponent(x.kode)}" title="${esc(x.cekOmpong)}">${esc(x.kode)} <small class="muted">${esc(x.cekOmpong)}</small></a>`).join('')}</div></div>` : ''}
     <div class="grid two">
       <div class="card">
         <h3>Status beban gardu</h3>
@@ -1371,7 +1386,7 @@ function renderMap() {
     const lat = parseFloat(x.latitude), lng = parseFloat(x.longitude);
     if (!isFinite(lat) || !isFinite(lng) || !lat || !lng) { noCoord++; return; }
     const k = statusKey(x);
-    const m = L.circleMarker([lat, lng], { radius: 7, weight: 2, color: '#fff', fillColor: css('--' + ({ over: 'bad', normal: 'ok', under: 'warn', nodata: 'none' })[k]), fillOpacity: 1 });
+    const m = L.circleMarker([lat, lng], { radius: 7, weight: 2, color: '#fff', fillColor: css('--' + ({ over: 'bad', normal: 'ok', under: 'warn', nodata: 'none', ompong: 'none' })[k]), fillOpacity: 1 });
     m.bindPopup(`<b>${esc(x.kode)}</b> · ${esc(x.namaGardu)}<br>${esc(x.penyulang)} · ${fmt(x.kapasitasKva)} kVA<br>Beban: <b>${fmt(x.bebanMaksPersen, 1)}%</b> · ${STATUS[k].icon} ${STATUS[k].label}<br><small>${/^GPS/i.test(x.koordinatSumber || '') ? '📍 Titik dari GPS HP' : /MANUAL/i.test(x.koordinatSumber || '') ? '✍ Titik diketik manual' : 'Asal titik belum tercatat'}</small><br><a href="#/gardu/${encodeURIComponent(x.kode)}">Lihat detail →</a>`);
     m.addTo(S.markers); S.markerBy[norm(x.kode)] = m; pts.push([lat, lng]); shown++;
   });
@@ -1471,6 +1486,8 @@ async function showDetail(kode) {
       </div>
     </div>
 
+    ${d.status === 'ompong' ? `<div class="banner show no-print" style="margin:0 0 12px">Gardu ini <b>tanpa trafo (ompong)</b>${d.statusOleh ? ', ditetapkan oleh ' + esc(d.statusOleh) + (d.statusTs ? ' pada ' + fmtDate(d.statusTs) : '') : ''}. Tidak dihitung dalam status beban dan jadwal pengukuran. Riwayat pengukuran lama tetap tersimpan di bawah. Bila trafo dipasang lagi, inspeksi baru dengan status Aktif mengembalikannya.</div>` : ''}
+    ${d.cekOmpong ? `<div class="banner show no-print" style="margin:0 0 12px;background:rgba(240,140,0,.12);border-color:var(--warn)">Perlu dikonfirmasi: ${esc(d.cekOmpong)}. Bila trafo sudah tidak ada, ${isAdmin() ? 'tekan <b>Ubah data</b> lalu pilih status <b>Tanpa trafo (ompong)</b>' : 'minta Admin menetapkan status Tanpa trafo (ompong)'}. Riwayat lama tidak dihapus.</div>` : ''}
     <div class="grid ident">
       <div><div class="photo" id="photo" style="position:relative">${(d.foto = (S.fotoBaru || {})[norm(d.kode)] || d.foto) ? `<img src="${esc(d.foto)}" alt="Foto gardu ${esc(d.kode)}" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('Foto tidak tersedia'))">` : 'Belum ada foto'}${isAdmin() ? `<button class="btn ganti-foto no-print" id="btnGantiFoto" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${d.foto ? 'Ganti foto' : 'Tambah foto'}</button>` : ''}</div><div id="gantiPanel"></div></div>
       <div class="card" id="identCard">
@@ -1480,7 +1497,7 @@ async function showDetail(kode) {
           ${fact('Nama gardu', esc(d.namaGardu))}
           ${fact('Alamat', esc(d.alamat))}
           ${fact('Merk trafo', esc(d.merk))}
-          ${fact('Kapasitas', esc(d.capacity) + ' kVA')}
+          ${fact('Kapasitas', d.status === 'ompong' ? 'Tanpa trafo (ompong)' : esc(d.capacity) + ' kVA')}
           ${fact('Penyulang', esc(d.penyulang))}
           ${fact('Pangkal / Section / Lateral', esc(d.pangkal))}
           ${fact('Koordinat', (hasCoord ? `<a href="${mapsUrl}" target="_blank" rel="noopener">${esc(d.latitude)}, ${esc(d.longitude)}</a>` : '–') +
@@ -1680,6 +1697,8 @@ function formIdentitas(d, fokusKoordinat) {
   card.innerHTML = `<h3>Ubah identitas ${esc(d.kode)}${d.namaGardu && norm(d.namaGardu) !== norm(d.kode) && d.namaGardu !== '-' ? ' <span class="muted" style="font-weight:600">· nama ' + esc(d.namaGardu) + '</span>' : ''}</h3>
     <p class="sub">Perubahan ditulis ke data sumber dan dicatat di sheet LOG EDIT APLIKASI: ke Form Responses 1 bila data terbaru gardu ini berasal dari form, atau ke Rekap Responses untuk data lama yang diketik langsung. Sel hasil rumus tidak pernah ditimpa.</p>
     ${kodeAneh ? `<div class="banner show" style="margin:0 0 10px;background:var(--warn-bg, rgba(240,140,0,.12));border-color:var(--warn)"><b>Kode gardu "${esc(d.kode)}" tidak sesuai format</b> (contoh: LH 075). Kemungkinan salah ketik saat mengisi Google Form, sehingga tercatat sebagai gardu tersendiri. Perubahan di sini hanya masuk ke data berkode "${esc(d.kode)}" ini, tidak ke gardu lain. Kode tidak bisa diubah dari aplikasi: perbaiki kolom kode gardu di sheet <b>Form Responses 1</b> pada baris kiriman itu. Jangan mengetik di Rekap Responses bila sel di sana hasil rumus.</div>` : ''}
+    <div class="row2"><div class="field"><label>Status gardu</label><select id="edStatus">${[['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TANPA TRAFO', 'Tanpa trafo (ompong)']].map(([v, l]) => `<option value="${v}" ${v === (d.statusGardu || 'AKTIF') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <small class="muted" style="display:block;margin-top:4px">Status disimpan sebagai catatan Admin, data lama tidak dihapus. Inspeksi berikutnya dengan status lain akan menggantikannya.</small></div></div>
     <div class="row2">${F.map(([k, l]) => k === 'konstruksi'
       ? `<div class="field"><label>${l}</label><select data-ed="konstruksi"><option value="">–</option>${opsiKons.concat(tampil.konstruksi && !opsiKons.includes(tampil.konstruksi) ? [tampil.konstruksi] : []).map(o => `<option ${o === tampil.konstruksi ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`
       : `<div class="field"><label>${l}</label><input data-ed="${k}" value="${esc(tampil[k])}" ${['kapasitas', 'latitude', 'longitude'].includes(k) ? 'inputmode="decimal"' : ''} ${k === 'penyulang' ? 'list="dlPenyEd"' : ''}></div>`).join('')}</div>
@@ -1714,13 +1733,15 @@ function formIdentitas(d, fokusKoordinat) {
   $('#edSimpan').onclick = async () => {
     const nilai = {};
     card.querySelectorAll('[data-ed]').forEach(i => { if (i.value.trim() !== awal[i.dataset.ed]) nilai[i.dataset.ed] = i.value.trim(); });
+    const stSkr = d.statusGardu || 'AKTIF';
+    if ($('#edStatus').value !== stSkr) nilai.statusGardu = $('#edStatus').value;
     if (nilai.latitude !== undefined || nilai.longitude !== undefined) { nilai.latitude = card.querySelector('[data-ed="latitude"]').value.trim(); nilai.longitude = card.querySelector('[data-ed="longitude"]').value.trim(); }
     const err = $('#edErr'), oleh = $('#edOleh').value.trim();
     const msg = !Object.keys(nilai).length ? 'Belum ada yang diubah.' : !oleh ? 'Isi nama Anda.' : '';
     if (msg) { err.textContent = msg; err.classList.add('show'); return; }
     const b = $('#edSimpan'); b.disabled = true; b.textContent = 'Menyimpan…';
     try {
-      const r = await apiPost('ubahIdentitas', { data: { kode: d.kode, oleh, nilai } });
+      const r = await apiPost('ubahIdentitas', { data: { kode: d.kode, oleh, nilai, statusLama: d.statusGardu || 'AKTIF' } });
       localStorage.setItem('petugas', oleh);
       toast(r.message || 'Tersimpan');
       delete S.detailCache[norm(d.kode)];
@@ -2067,7 +2088,7 @@ function renderJadwal() {
   const now = Date.now(), iv = months * 30.44 * 864e5, soon = 30 * 864e5;
   const cat = x => !x.tsTerakhir ? 'belum' : now - x.tsTerakhir > iv ? 'telat' : now - x.tsTerakhir > iv - soon ? 'segera' : 'aman';
   const CAT = { belum: ['Belum pernah', 'bg-nodata', 'st-nodata'], telat: ['Terlambat', 'bg-over', 'st-over'], segera: ['Segera (≤30 hari)', 'bg-under', 'st-under'], aman: ['Aman', 'bg-normal', 'st-normal'] };
-  const items = S.items.filter(x => !p || x.penyulang === p).map(x => Object.assign({ _c: cat(x) }, x));
+  const items = S.items.filter(x => (!p || x.penyulang === p) && x.status !== 'ompong').map(x => Object.assign({ _c: cat(x) }, x));   // gardu ompong tidak dijadwalkan pengukuran
   const by = {};
   items.forEach(x => { const k = x.penyulang || '-'; (by[k] = by[k] || { belum: [], telat: [], segera: [], aman: [] })[x._c].push(x); });
   const keys = Object.keys(by).sort();
@@ -2816,6 +2837,7 @@ document.addEventListener('click', async e => {
   if (ub) {
     e.preventDefault();
     const it = (await ANTRI.all()).find(x => x.id === ub.dataset.ubahantri); if (!it || !it.fm) return;
+    if (!DEMO) return bukaInspeksi('', '?ubahantri=' + encodeURIComponent(it.id));   // diubah di halaman Inspeksi (antrean yang sama)
     it.tKirim = Date.now() + TUNDA_MENIT * 60000; await ANTRI.put(it);   // dibuka: hitung ulang 10 menit
     S.editAntri = it; FM = null; go('#/input/' + encodeURIComponent(it.kode)); cekAntrian(); return;
   }
@@ -2860,7 +2882,7 @@ const kosongV = v => { const t = String(v == null ? '' : v).trim(); return !t ||
 function atributAset(x, k) {
   switch (k) {
     case 'merk': { const m = kunciMerk(kosongV(x.merk)); return m ? (MERK_TAMPIL[m] || m) : KOSONG; }
-    case 'kva': return x.kapasitasKva ? fmt(x.kapasitasKva) + ' kVA' : KOSONG;
+    case 'kva': return x.status === 'ompong' ? 'Tanpa trafo' : x.kapasitasKva ? fmt(x.kapasitasKva) + ' kVA' : KOSONG;
     case 'pole': return kosongV(x.konstruksi).toUpperCase() || KOSONG;
     case 'penyulang': return kosongV(x.penyulang).toUpperCase() || KOSONG;
     case 'tap': { const t = kosongV(x.tap); return t ? 'Tap ' + t : KOSONG; }
@@ -2974,6 +2996,7 @@ function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
   if (parts[0] === 'input' && PERAN === 'viewer' && !DEMO) { toast('Akses Viewer hanya untuk melihat data. Input inspeksi perlu PIN Petugas atau Admin.'); location.replace(parts[1] ? '#/gardu/' + parts[1] : '#/dashboard'); return; }
+  if (parts[0] === 'input' && !DEMO) { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; history.replaceState(null, '', k ? '#/gardu/' + encodeURIComponent(k) : '#/dashboard'); bukaInspeksi(k); return; }
   const view = ['dashboard', 'peta', 'daftar', 'profil', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
   if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {}); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));

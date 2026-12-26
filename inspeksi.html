@@ -612,6 +612,11 @@ html, body { max-width: 100%; overflow-x: clip; }
 .top-sp { flex: 1; }
 </style>
 <script>/* Kotak PIN langsung tampil bila belum masuk, sebelum isi halaman sempat disentuh */
+(function () { try { var L = localStorage, q = function (k) { return L.getItem(k); }, n0 = Date.now(), pr = q('sesiPeran');
+  /* Sesi Admin/Petugas dari Dashboard terbawa ke sini (PIN tidak perlu diketik dua kali) */
+  if (!(/^t2\./.test(q('fi_kodeAkses') || '') && n0 < (+q('fi_sesiExp') || 0)) && (pr === 'admin' || pr === 'petugas') && /^t2\./.test(q('kodeAkses') || '') && n0 < (+q('sesiExp') || 0) && n0 - (+q('aktifTerakhir') || 0) < 30 * 6e4)
+    ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'].forEach(function (k) { L.setItem('fi_' + k, q(k)); });
+} catch (x) {} })();
 (function () { try { var p = 'fi_', t = localStorage.getItem(p + 'kodeAkses'), e = +localStorage.getItem(p + 'sesiExp') || 0, a = +localStorage.getItem(p + 'aktifTerakhir') || 0, i = ({ admin: 30, petugas: 60 }[localStorage.getItem(p + 'sesiPeran')] || 30) * 6e4, n = Date.now();
   if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t2\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
 </head>
@@ -1213,8 +1218,8 @@ function cellHtml(key, label, color, wajibFoto, value) {
   </div>`;
 }
 
-const STATUS_G = [['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TANPA TRAFO', 'Tanpa trafo (ompong)']];
-const STATUS_G_INFO = { 'BELUM AKTIF': 'Gardu sudah terpasang tetapi belum bertegangan: pengukuran arus & tegangan tidak diisi. Kondisi fisik tetap diperiksa.', 'TANPA TRAFO': 'Gardu tanpa trafo (ompong): pengukuran dan pertanyaan trafo dilewati, daya dicatat OMPONG. Pertanyaan kondisi lain boleh dikosongkan bila tidak ada.' };
+const STATUS_G = [['AKTIF', 'Aktif (bertegangan)'], ['BELUM AKTIF', 'Baru, belum aktif'], ['TANPA TRAFO', 'Tanpa trafo (ompong / trafo dicabut)']];
+const STATUS_G_INFO = { 'BELUM AKTIF': 'Gardu sudah terpasang tetapi belum bertegangan: pengukuran arus & tegangan tidak diisi. Kondisi fisik tetap diperiksa.', 'TANPA TRAFO': 'Gardu tanpa trafo (ompong), termasuk trafo yang sudah dicabut atau dinonaktifkan: pengukuran dan pertanyaan trafo dilewati, daya dicatat OMPONG. Jangan menulis 0 untuk merk atau daya. Data gardu dan riwayat lamanya tetap tersimpan.' };
 const ompong = () => FM.statusGardu === 'TANPA TRAFO';
 const ukurAktif = () => FM.statusGardu === 'AKTIF';
 /* Pertanyaan yang tampil untuk petugas (sesuai Pengaturan & status gardu) */
@@ -1566,6 +1571,10 @@ function validasi() {
   const jN = ['kiri', 'tengah', 'kanan'];
   const ada = ukurAktif() ? [0, 1, 2].filter(ji => FM.j[ji]) : [];
   if (ukurAktif() && !ada.length) err.push('Isi minimal satu jurusan.');
+  { const arus = ada.flatMap(ji => FM.j[ji].slice(0, 3)).filter(v => v != null);
+    const saranOmpong = ' Bila trafo sudah tidak ada (dicabut/dinonaktifkan), pilih status "Tanpa trafo (ompong)" di Tahap 1.';
+    if (ukurAktif() && arus.length && arus.every(v => v === 0)) err.push('Semua arus fasa 0.' + saranOmpong);
+    if (!ompong() && /^0+$/.test(String(FM.aset.merk || '').trim())) { err.push('Merk trafo diisi 0.' + saranOmpong); mark('[data-asetf="merk"]'); } }
   ada.forEach(ji => {
     FORM_FASA.slice(0, 3).forEach((f, i) => { if (FM.j[ji][i] == null) { err.push('Jurusan ' + jN[ji] + ' fasa ' + f + ' belum diisi (atau hapus jurusan itu).'); mark(`[data-cell="j${ji + 1}${f.toLowerCase()}"]`); } });
     const ntv = ntJur(ji); if (ntv.some(x => x == null)) { err.push('Rating NT-Fuse jurusan ' + jN[ji] + ' fasa ' + ['R', 'S', 'T'].filter((f, k) => ntv[k] == null).join(', ') + ' belum dipilih.'); mark(`[data-ntbox="${ji}"]`); }
@@ -1724,6 +1733,11 @@ async function cekAntrian() {
     <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" type="button" data-kirimantri="1" ${antriJalan ? 'disabled' : ''} style="height:32px">Kirim sekarang</button>
     ${gagal.length ? `<button class="btn" type="button" data-hapusantri="1" style="height:32px">Hapus yang ditolak</button>` : ''}</span>`;
   bar.classList.add('show');
+}
+async function bukaAntri(id) {
+  const it = (await ANTRI.all()).find(x => x.id === id); if (!it || !it.fm) return;
+  it.tKirim = Date.now() + TUNDA_MENIT * 60000; await ANTRI.put(it);
+  S.editAntri = it; FM = null; go('#/input/' + encodeURIComponent(it.kode)); cekAntrian();
 }
 document.addEventListener('click', async e => {
   const ub = e.target.closest('[data-ubahantri]');
@@ -1978,6 +1992,8 @@ if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost/.test(location.
   document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const g = params.get('gardu');
   if (g && !location.hash) location.replace('#/input/' + encodeURIComponent(g));
+  const ua = params.get('ubahantri');   // dari tombol "ubah" di antrean Dashboard
+  if (ua) { history.replaceState(null, '', location.pathname + '#/input'); setTimeout(() => bukaAntri(ua).catch(() => {}), 0); }
   route();
   loadList(false).then(() => prosesAntrian()).catch(() => cekAntrian());
   cekAntrian();
