@@ -379,6 +379,32 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .mode-petugas .tabs, .mode-petugas .top-cta, .mode-petugas .no-petugas, .mode-petugas #btnRefresh { display: none !important; }
 .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.prof-top { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.prof-big { font-size: var(--fs-7); font-weight: 800; line-height: 1.1; }
+.prof-saring { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.saring-chip { border: 1px solid var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--surface)); color: var(--text); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: var(--fs-2); font-weight: 600; cursor: pointer; }
+.saring-chip b { margin-left: 4px; color: var(--brand); }
+.prof-h2 { font-size: var(--fs-4); margin: 18px 2px 8px; }
+.prof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.prof-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 12px; }
+.prof-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.prof-row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(28px, .8fr) 50px 44px; gap: 8px; align-items: center; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.prof-row:hover { background: var(--surface-2); }
+.prof-row.on { background: color-mix(in srgb, var(--brand) 14%, var(--surface)); box-shadow: inset 3px 0 0 var(--brand); }
+.prof-row.kosong .prof-v { color: var(--text-2); font-style: italic; }
+.prof-v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.prof-bar { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; }
+.prof-bar i { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
+.prof-row .muted { text-align: right; font-size: var(--fs-2); }
+.prof-row > b { text-align: right; }
+.prof-more { margin-top: 6px; width: 100%; justify-content: center; }
+.prof-cell { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.prof-cell:hover { background: var(--surface-2); text-decoration: underline; }
+.prof-lengkap { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.prof-lk { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--warn); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.prof-lk b { font-size: var(--fs-6); }
+.prof-lk.ok { border-left-color: var(--ok); }
+@media (max-width: 560px) { .prof-grid2 { grid-template-columns: 1fr; } .prof-silang th, .prof-silang td { padding: 6px 4px; } }
 .chip { font-size: var(--fs-2); padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
 .antri-bar { display: none; z-index: 900; background: #fff4d6; color: #5a3d00; border-bottom: 1px solid #f0d58a; padding: 8px 14px; font-size: var(--fs-3); gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .antri-bar.show { display: flex; }
@@ -608,6 +634,7 @@ html, body { max-width: 100%; overflow-x: clip; }
     <a href="#/dashboard" data-view="dashboard">Dashboard</a>
     <a href="#/peta" data-view="peta">Peta</a>
     <a href="#/daftar" data-view="daftar">Daftar Gardu</a>
+    <a href="#/profil" data-view="profil">Profil Aset</a>
     <a href="#/jadwal" data-view="jadwal">Jadwal</a>
     <a href="#/laporan" data-view="laporan">Laporan</a>
     <a href="#/qr" data-view="qr">QR Label</a>
@@ -665,6 +692,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>Unduh CSV
       </button>
       <span class="muted" id="listInfo"></span>
+      <div id="fAsetChips" class="prof-saring" style="flex-basis:100%"></div>
     </div>
     <div class="table-wrap">
       <table class="data" id="tbl">
@@ -690,6 +718,10 @@ html, body { max-width: 100%; overflow-x: clip; }
   </section>
 
   <!-- ================= JADWAL ================= -->
+  <section class="view" id="view-profil">
+    <div id="profilBody"><p class="muted">Memuat…</p></div>
+  </section>
+
   <section class="view" id="view-jadwal">
     <div class="toolbar no-print">
       <select id="jInterval">
@@ -1231,8 +1263,12 @@ function fillPenyulang() {
 function filtered() {
   const q = $('#fText').value.trim().toUpperCase(), qn = norm(q);
   const p = $('#fPenyulang').value, st = $('#fStatus').value;
+  const AF = S.asetF || {};
+  if (Object.keys(AF).length) siapkanMerk();
   return S.items.filter(x => {
     if (p && x.penyulang !== p) return false;
+    if (Object.keys(AF).length && !cocokAset(x, AF)) return false;
+    if (S.daftarKritis && x.prioritas !== 'P0' && x.prioritas !== 'P1') return false;
     const pr = $('#fPrio').value, tm = $('#fTemuan').value;
     if (pr && x.prioritas !== pr) return false;
     if (tm && !(x.temuan || []).some(t => t === tm || grupTemuan(t) === tm)) return false;
@@ -1270,9 +1306,16 @@ function renderTable() {
       <td class="muted">${fmtDate(x.tsTerakhir)}</td>
     </tr>`).join('') || '<tr><td colspan="9" class="empty">Tidak ada gardu yang cocok.</td></tr>';
   $('#listInfo').textContent = rows.length + ' dari ' + S.items.length + ' gardu';
+  const ac = $('#fAsetChips'), AF = S.asetF || {};
+  if (ac) ac.innerHTML = chipSaringHtml(AF, 'data-dhapus') + (S.daftarKritis ? '<button type="button" class="saring-chip" data-dhapus="__kritis">Prioritas P0/P1 <b>×</b></button>' : '');
 }
 ['#fText', '#fPenyulang', '#fStatus', '#fPrio', '#fTemuan'].forEach(s => $(s).addEventListener('input', renderTable));
-function resetFilters() { ['#fText', '#fPenyulang', '#fStatus', '#fPrio', '#fTemuan'].forEach(s => $(s).value = ''); }
+function resetFilters() { ['#fText', '#fPenyulang', '#fStatus', '#fPrio', '#fTemuan'].forEach(s => $(s).value = ''); S.asetF = {}; S.daftarKritis = false; }
+$('#fAsetChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-dhapus]'); if (!b) return;
+  if (b.dataset.dhapus === '__kritis') S.daftarKritis = false; else delete S.asetF[b.dataset.dhapus];
+  renderTable();
+});
 $('#tbl thead').addEventListener('click', e => {
   const th = e.target.closest('th'); if (!th) return;
   S.sort = { k: th.dataset.k, dir: S.sort.k === th.dataset.k ? -S.sort.dir : (th.classList.contains('r') ? -1 : 1) };
@@ -2740,10 +2783,148 @@ setInterval(() => { if (navigator.onLine) prosesAntrian(); }, 60000);
 /* =====================================================
    ROUTER
    ===================================================== */
+
+/* =====================================================
+   PROFIL ASET: pengelompokan identitas gardu
+   Nilai ditekan = jadi saringan (bisa digabung antar kategori). Ejaan merk yang berbeda
+   digabung hanya saat dihitung (isi sheet tidak diubah).
+   ===================================================== */
+const KOSONG = '(kosong)';
+const PROFIL_KAT = {
+  merk:      { label: 'Merk trafo', utama: true },
+  kva:       { label: 'Daya trafo', utama: true },
+  pole:      { label: 'Jumlah pole (konstruksi)', utama: true },
+  penyulang: { label: 'Penyulang', utama: true },
+  tap:       { label: 'Posisi tap' },
+  kabel:     { label: 'Jenis kabel TM' },
+  status:    { label: 'Status gardu' },
+  milik:     { label: 'Kepemilikan' }
+};
+const kunciMerk = v => String(v || '').toUpperCase().replace(/&/g, 'N').replace(/[^A-Z0-9]/g, '');
+let MERK_TAMPIL = {};   // kunci -> ejaan yang paling sering dipakai
+function siapkanMerk() {
+  const hit = {};
+  S.items.forEach(x => { const k = kunciMerk(x.merk); if (!k) return; const t = String(x.merk).trim().toUpperCase(); (hit[k] = hit[k] || {})[t] = (hit[k][t] || 0) + 1; });
+  MERK_TAMPIL = {}; Object.keys(hit).forEach(k => { MERK_TAMPIL[k] = Object.entries(hit[k]).sort((a, b) => b[1] - a[1])[0][0]; });
+}
+const kosongV = v => { const t = String(v == null ? '' : v).trim(); return !t || t === '-' ? '' : t; };
+function atributAset(x, k) {
+  switch (k) {
+    case 'merk': { const m = kunciMerk(kosongV(x.merk)); return m ? (MERK_TAMPIL[m] || m) : KOSONG; }
+    case 'kva': return x.kapasitasKva ? fmt(x.kapasitasKva) + ' kVA' : KOSONG;
+    case 'pole': return kosongV(x.konstruksi).toUpperCase() || KOSONG;
+    case 'penyulang': return kosongV(x.penyulang).toUpperCase() || KOSONG;
+    case 'tap': { const t = kosongV(x.tap); return t ? 'Tap ' + t : KOSONG; }
+    case 'kabel': return kosongV(x.kabel).toUpperCase() || KOSONG;
+    case 'status': return ({ AKTIF: 'Aktif', 'BELUM AKTIF': 'Baru, belum aktif', 'TANPA TRAFO': 'Tanpa trafo (ompong)' })[x.statusGardu] || 'Aktif';
+    case 'milik': { const m = kosongV(x.kepemilikan); return !m || /^PLN$/i.test(m) ? 'PLN' : 'Pelanggan: ' + m.toUpperCase(); }
+    case 'mimir': return /ADA \(/.test(x.mimir || '') ? 'Ada mimir' : 'Tidak';
+    default: return '';
+  }
+}
+function cocokAset(x, F) {
+  for (const k in F) {
+    if (k === 'kosong') { if (atributAset(x, F[k]) !== KOSONG) return false; }
+    else if (atributAset(x, k) !== F[k]) return false;
+  }
+  return true;
+}
+const labelSaring = (k, v) => k === 'kosong' ? (PROFIL_KAT[v] ? PROFIL_KAT[v].label : v) + ' kosong' : k === 'mimir' ? v : (PROFIL_KAT[k] ? PROFIL_KAT[k].label : k) + ': ' + v;
+function chipSaringHtml(F, attr) {
+  const ks = Object.keys(F);
+  return ks.map(k => `<button type="button" class="saring-chip" ${attr}="${k}" title="Hapus saringan">${esc(labelSaring(k, F[k]))} <b>×</b></button>`).join('');
+}
+const pctTxt = (n, t) => t ? fmt(n / t * 100, n / t < 0.1 ? 1 : 0) + '%' : '–';
+
+function renderProfil() {
+  siapkanMerk();
+  const F = S.profilF = S.profilF || {};
+  const semua = S.items, pilih = semua.filter(x => cocokAset(x, F)), N = pilih.length;
+  const belumAda = semua.length && !semua.some(x => 'konstruksi' in x);
+  const kat = (k, maks) => {
+    const hit = {}; pilih.forEach(x => { const v = atributAset(x, k); hit[v] = (hit[v] || 0) + 1; });
+    let rows = Object.entries(hit).sort((a, b) => (a[0] === KOSONG) - (b[0] === KOSONG) || b[1] - a[1] || a[0].localeCompare(b[0], 'id', { numeric: true }));
+    const buka = S.profilBuka && S.profilBuka[k], lebih = rows.length > maks && !buka;
+    const tampil = lebih ? rows.slice(0, maks) : rows, maxN = Math.max(1, ...rows.map(r => r[1]));
+    return `<div class="card prof-kat"><div class="prof-head"><h3>${PROFIL_KAT[k].label}</h3><span class="muted">${rows.length} kelompok</span></div>
+      ${tampil.map(([v, n]) => `<button type="button" class="prof-row ${F[k] === v ? 'on' : ''} ${v === KOSONG ? 'kosong' : ''}" data-pk="${k}" data-pv="${esc(v)}">
+        <span class="prof-v" title="${esc(v)}">${esc(v)}</span><span class="prof-bar"><i style="width:${n / maxN * 100}%"></i></span><b class="num">${fmt(n)}</b><span class="muted num">${pctTxt(n, N)}</span></button>`).join('') || '<p class="muted">Tidak ada data.</p>'}
+      ${rows.length > maks ? `<button type="button" class="btn prof-more" data-pbuka="${k}">${lebih ? 'Tampilkan semua (' + rows.length + ')' : 'Tampilkan lebih sedikit'}</button>` : ''}</div>`;
+  };
+  // Silang dengan kondisi
+  const silang = (k, judul, maks) => {
+    const g = {};
+    pilih.forEach(x => { const v = atributAset(x, k); if (v === KOSONG) return; const o = g[v] = g[v] || { n: 0, over: 0, mimir: 0, kritis: 0 };
+      o.n++; if (statusKey(x) === 'over') o.over++; if (atributAset(x, 'mimir') === 'Ada mimir') o.mimir++; if (x.prioritas === 'P0' || x.prioritas === 'P1') o.kritis++; });
+    const rows = Object.entries(g).filter(([, o]) => o.n >= 3).sort((a, b) => b[1].n - a[1].n).slice(0, maks);
+    const sel = (v, o, f, kunci, nilai) => `<td class="r num"><button type="button" class="prof-cell" data-pk="${k}" data-pv="${esc(v)}" data-pk2="${kunci}" data-pv2="${esc(nilai)}"><b>${fmt(o[f])}</b> <span class="muted">${pctTxt(o[f], o.n)}</span></button></td>`;
+    const tinggi = f => { const xs = rows.map(r => r[1][f] / r[1].n); return xs.length ? Math.max(...xs) : 0; };
+    const tO = tinggi('over'), tM = tinggi('mimir');
+    return `<div class="card"><h3>${judul}</h3><p class="sub">Kelompok dengan minimal 3 gardu. Persen = bagian dari jumlah gardu di kelompok itu.</p>
+      <div class="table-wrap"><table class="data prof-silang"><thead><tr><th>${PROFIL_KAT[k].label}</th><th class="r">Gardu</th><th class="r">Overload</th><th class="r">Mimir</th><th class="r">Prioritas P0/P1</th></tr></thead><tbody>
+      ${rows.map(([v, o]) => `<tr><td><b>${esc(v)}</b></td><td class="r num"><button type="button" class="prof-cell" data-pk="${k}" data-pv="${esc(v)}"><b>${fmt(o.n)}</b></button></td>
+        ${sel(v, o, 'over', 'status', 'over').replace('<td', o.n && o.over / o.n === tO && tO > 0 ? '<td style="background:var(--bad-bg, rgba(220,60,61,.10))"' : '<td')}
+        ${sel(v, o, 'mimir', 'mimir', 'Ada mimir').replace('<td', o.n && o.mimir / o.n === tM && tM > 0 ? '<td style="background:var(--bad-bg, rgba(220,60,61,.10))"' : '<td')}
+        ${sel(v, o, 'kritis', 'kritis', 'P0P1')}</tr>`).join('') || '<tr><td colspan="5" class="empty">Belum cukup data.</td></tr>'}
+      </tbody></table></div></div>`;
+  };
+  // Kelengkapan
+  const lengkap = ['merk', 'kva', 'pole', 'penyulang', 'tap'].map(k => [k, pilih.filter(x => atributAset(x, k) === KOSONG).length]);
+  const kurangSemua = pilih.filter(x => ['merk', 'kva', 'pole'].some(k => atributAset(x, k) === KOSONG));
+  $('#profilBody').innerHTML = `
+    ${belumAda ? '<div class="banner show" style="margin:0 0 12px">Data jumlah pole, tap, kabel, dan kepemilikan belum ikut di daftar. Pasang Code.gs terbaru lalu tekan tombol ↻ (perbarui).</div>' : ''}
+    <div class="card prof-top">
+      <div><div class="muted" style="font-size:var(--fs-2)">Gardu ${Object.keys(F).length ? 'sesuai saringan' : 'seluruhnya'}</div><div class="prof-big num">${fmt(N)}</div>
+        <div class="muted" style="font-size:var(--fs-2)">${Object.keys(F).length ? 'dari ' + fmt(semua.length) + ' gardu' : 'Tekan angka di bawah untuk menyaring. Saringan bisa digabung.'}</div></div>
+      <div class="prof-saring">${chipSaringHtml(F, 'data-phapus')}
+        ${Object.keys(F).length ? `<button type="button" class="btn" id="profReset">Hapus semua</button><button type="button" class="btn primary" id="profDaftar">Lihat ${fmt(N)} gardu di Daftar</button>` : ''}</div>
+    </div>
+    <h2 class="prof-h2">Kategori utama</h2>
+    <div class="prof-grid">${['merk', 'kva', 'pole', 'penyulang'].map(k => kat(k, 8)).join('')}</div>
+    <h2 class="prof-h2">Kategori tambahan</h2>
+    <div class="prof-grid">${['tap', 'kabel', 'status', 'milik'].map(k => kat(k, 6)).join('')}</div>
+    <h2 class="prof-h2">Silang dengan kondisi</h2>
+    <div class="prof-grid2">${silang('merk', 'Merk trafo × kondisi', 10)}${silang('kva', 'Daya trafo × kondisi', 10)}</div>
+    <h2 class="prof-h2">Kelengkapan data</h2>
+    <div class="card"><p class="sub">Gardu yang identitasnya masih kosong. Tekan untuk melihat daftarnya, lalu tugaskan petugas melengkapinya saat inspeksi.</p>
+      <div class="prof-lengkap">${lengkap.map(([k, n]) => `<button type="button" class="prof-lk ${n ? '' : 'ok'}" data-pkosong="${k}"><b class="num">${fmt(n)}</b><span>${PROFIL_KAT[k].label} kosong</span><small class="muted">${pctTxt(n, N)}</small></button>`).join('')}</div>
+      ${kurangSemua.length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">${fmt(kurangSemua.length)} gardu belum lengkap merk, daya, atau jumlah pole</summary>
+        <div class="table-wrap" style="margin-top:8px"><table class="data"><thead><tr><th>Kode</th><th>Penyulang</th><th>Yang kosong</th><th>Inspeksi terakhir</th></tr></thead><tbody>
+        ${kurangSemua.slice().sort((a, b) => String(a.penyulang).localeCompare(String(b.penyulang)) || String(a.kode).localeCompare(String(b.kode), 'id', { numeric: true })).slice(0, 300).map(x => `<tr data-kode="${esc(x.kode)}" style="cursor:pointer"><td><b>${esc(x.kode)}</b></td><td>${esc(x.penyulang)}</td><td>${['merk', 'kva', 'pole'].filter(k => atributAset(x, k) === KOSONG).map(k => ({ merk: 'merk', kva: 'daya', pole: 'pole' })[k]).join(', ')}</td><td class="muted">${fmtDate(x.tsTerakhir)}</td></tr>`).join('')}
+        </tbody></table>${kurangSemua.length > 300 ? '<p class="muted">Menampilkan 300 pertama. Lihat semuanya di Daftar.</p>' : ''}</div></details>` : ''}
+    </div>`;
+}
+function bukaDaftarAset(F) {
+  resetFilters();
+  const g = Object.assign({}, F);
+  if (g.status === 'over') { delete g.status; $('#fStatus').value = 'over'; }
+  if (g.kritis) { delete g.kritis; S.daftarKritis = true; } else S.daftarKritis = false;
+  S.asetF = g;
+  go('#/daftar');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#view-profil')) return;
+  const F = S.profilF = S.profilF || {};
+  const row = e.target.closest('.prof-row');
+  if (row) { const k = row.dataset.pk, v = row.dataset.pv; if (F[k] === v) delete F[k]; else F[k] = v; return renderProfil(); }
+  const cell = e.target.closest('.prof-cell');
+  if (cell) { const g = Object.assign({}, F, { [cell.dataset.pk]: cell.dataset.pv }); if (cell.dataset.pk2) g[cell.dataset.pk2] = cell.dataset.pv2; return bukaDaftarAset(g); }
+  const lk = e.target.closest('[data-pkosong]');
+  if (lk) return bukaDaftarAset(Object.assign({}, F, { kosong: lk.dataset.pkosong }));
+  const h = e.target.closest('[data-phapus]');
+  if (h) { delete F[h.dataset.phapus]; return renderProfil(); }
+  const b = e.target.closest('[data-pbuka]');
+  if (b) { S.profilBuka = S.profilBuka || {}; S.profilBuka[b.dataset.pbuka] = !S.profilBuka[b.dataset.pbuka]; return renderProfil(); }
+  if (e.target.id === 'profReset') { S.profilF = {}; return renderProfil(); }
+  if (e.target.id === 'profDaftar') return bukaDaftarAset(F);
+  const tr = e.target.closest('tr[data-kode]');
+  if (tr) openGardu(tr.dataset.kode);
+});
+
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
-  const view = ['dashboard', 'peta', 'daftar', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
+  const view = ['dashboard', 'peta', 'daftar', 'profil', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
   if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {}); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
@@ -2755,6 +2936,7 @@ function route() {
   if (view === 'gardu' && parts[1]) S.lastKode = decodeURIComponent(parts[1]);
   const whenReady = fn => { if (S.items.length) fn(); else { const t = setInterval(() => { if (S.items.length) { clearInterval(t); fn(); } }, 200); } };
   if (view === 'jadwal') whenReady(renderJadwal);
+  if (view === 'profil') whenReady(renderProfil);
   if (view === 'qr') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; const go2 = () => whenReady(() => renderQR(k)); window.qrcode ? go2() : setTimeout(go2, 600); }
   if (view === 'laporan' && !$('#lapBulan').value) { const d = new Date(); $('#lapBulan').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); loadLaporan(); }
   if (view === 'input') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; if (!FM || norm(FM.kode) !== norm(k) || !k) whenReady(() => showInput(k)); else $('#stickySave').classList.add('show'); }
