@@ -333,6 +333,8 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .jar-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .jar-kpi.on { outline: 2px solid var(--accent); }
 .jar-row { cursor: pointer; }
+.btn-kembali { height: 32px; padding: 0 12px 0 6px; border-radius: 999px; gap: 2px; margin-bottom: 8px; font-size: var(--fs-3); }
+.btn-kembali svg { width: 18px; height: 18px; }
 .grup-isian { margin-bottom: 12px; }
 .grup-isian .field { margin-bottom: 6px; }
 .tombol-isian { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -831,7 +833,7 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
 <footer>
   <span>#1 Energy Solutions</span>
   <span><span id="updatedInfo"></span> <a href="#" id="linkDashboard" onclick="keluarModePetugas();return false" style="display:none">· Buka dashboard</a></span>
-  <span>PLN UP3 Nias · PLN UID Sumatera Utara</span>
+  <span>PLN ULP Gunungsitoli</span>
 </footer>
 
 <div class="login" id="login">
@@ -937,6 +939,21 @@ function hapusJur(i) {
   FM.j[i] = null; if (FM.nt) FM.nt[i] = null; ['r', 's', 't', 'n'].forEach(f => { delete FM.foto['j' + (i + 1) + f]; delete FM.manual['j' + (i + 1) + f]; });
   renderForm(false); updateHasil(); saveDraft();
 }
+/* Tombol Kembali: ke halaman sebelumnya di aplikasi (daftar dengan saringannya, peta, Profil Aset, ...).
+   Bila detail dibuka langsung (QR / link), ke daftar yang sesuai. */
+let NAV_IDX = (history.state && history.state.dg) || 1;
+if (!history.state || !history.state.dg) history.replaceState({ dg: NAV_IDX }, '');
+window.addEventListener('hashchange', () => {
+  if (history.state && history.state.dg) NAV_IDX = history.state.dg;   // maju/mundur
+  else { NAV_IDX++; history.replaceState({ dg: NAV_IDX }, ''); }      // halaman baru
+});
+function tombolKembali(cadangan) {
+  return `<button type="button" class="btn btn-kembali no-print" data-kembali="${esc(cadangan)}" aria-label="Kembali ke halaman sebelumnya"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Kembali</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-kembali]'); if (!b) return;
+  if (NAV_IDX > 1) history.back(); else go(b.dataset.kembali);
+});
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2200); }
 function go(hash) { if (location.hash !== hash) location.hash = hash; else route(); }
 
@@ -1541,7 +1558,7 @@ async function showDetail(kode) {
   let d = S.detailCache[key];
   if (!d) {
     const it = S.byCode[key];
-    body.innerHTML = (it ? `<div class="detail-head"><div><h2>${esc(it.kode)}</h2><div class="head-status"><span class="lbl">Status beban</span>${badge(statusKey(it))}<span class="lbl">Prioritas HAR</span>${prioSel(it)}</div><div class="muted">${esc(it.namaGardu)} · ${esc(it.penyulang)}</div></div></div>` : '') +
+    body.innerHTML = (it ? `<div class="detail-head"><div>${tombolKembali('#/daftar')}<h2>${esc(it.kode)}</h2><div class="head-status"><span class="lbl">Status beban</span>${badge(statusKey(it))}<span class="lbl">Prioritas HAR</span>${prioSel(it)}</div><div class="muted">${esc(it.namaGardu)} · ${esc(it.penyulang)}</div></div></div>` : '') +
       '<div class="loading"><div class="spinner"></div>Memuat detail gardu ' + esc(kode) + '…</div>';
     try { d = await fetchDetail(kode); }
     catch (err) {
@@ -1559,7 +1576,7 @@ async function showDetail(kode) {
 
   body.innerHTML = `
     <div class="detail-head">
-      <div>
+      <div>${tombolKembali('#/daftar')}
         <h2>${esc(d.kode)}</h2><div class="head-status"><span class="lbl">Status beban</span>${badge(statusKey(d))}<span class="lbl">Prioritas HAR</span>${prioSel(d)}</div>
         <div class="muted">${esc(d.namaGardu)} · ${esc(d.penyulang)}${d.statusGardu && d.statusGardu !== 'AKTIF' ? ` · <span class="prio prio-P3">${labelStatusGardu(d.statusGardu)}</span>` : ''}</div>
       </div>
@@ -2282,7 +2299,7 @@ function detailJaringan(kel, kunci) {
   const maps = adaKoord(x) ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.latitude + ',' + x.longitude) : '';
   box.innerHTML = `
     <div class="detail-head">
-      <div><a href="#/${kel}" class="muted">‹ Daftar ${kel === 'lateral' ? 'Lateral' : 'Switching'}</a>
+      <div>${tombolKembali('#/' + kel)}
         <h2>${esc(x.namaGardu || x.kode)}</h2>
         <div class="muted">${JENIS_ASET[x.jenisAset] || ''}${x.adaFco ? ' · <span class="prio prio-P4">Ada FCO</span>' : ''}${x.penyulang ? ' · Penyulang ' + esc(x.penyulang) : ''}${x.dihapus ? ' · <span class="prio prio-P0">Terhapus</span>' : ''}</div></div>
       <div class="actions">
@@ -2352,7 +2369,7 @@ function formJaringan(kel, x) {
     : { nama: '', jenis: KELOMPOK_JAR[kel][0], latitude: '', longitude: '', alamat: '', penyulang: '', merk: '', posisi: '', keterangan: '' };
   const box = baru ? $('#' + kel + 'Body') : $('#jarCard');
   const peny = [...new Set(S.items.map(g => g.penyulang).filter(p => p && p !== '-'))].sort();
-  box.innerHTML = `${baru ? `<div class="detail-head"><div><a href="#/${kel}" class="muted">‹ Daftar ${kel === 'lateral' ? 'Lateral' : 'Switching'}</a><h2>Tambah titik ${kel === 'lateral' ? 'Lateral' : 'Switching'}</h2></div></div><div class="card">` : ''}
+  box.innerHTML = `${baru ? `<div class="detail-head"><div>${tombolKembali('#/' + kel)}<h2>Tambah titik ${kel === 'lateral' ? 'Lateral' : 'Switching'}</h2></div></div><div class="card">` : ''}
     <h3>${baru ? 'Data titik baru' : 'Ubah data ' + esc(v.nama)}</h3>
     <p class="sub">Disimpan di sheet DATA JARINGAN dan dicatat di LOG EDIT APLIKASI. Rekap Responses dan BOARD tidak diubah.</p>
     <div class="row2">
