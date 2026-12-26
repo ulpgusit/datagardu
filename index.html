@@ -332,6 +332,8 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .jar-ico b { display: block; width: 0; height: 0; margin: 1px 0 0 1px; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 13px solid #0a2f55; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 .jar-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .jar-kpi.on { outline: 2px solid var(--accent); }
+.jar-row { cursor: pointer; }
+.jar-row:hover td { background: var(--surface-2); }
 .peran-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-1); font-weight: 800; letter-spacing: .5px; background: #f5b800; color: #0a2f55; vertical-align: 1px; }
 .peran-chip.viewer { background: rgba(255,255,255,.18); color: #fff; }
 body[data-peran="viewer"] .bisa-ubah { display: none !important; }
@@ -1127,8 +1129,9 @@ function applyList(data) {
   });
   // Hanya gardu distribusi yang dihitung di Dashboard, Daftar, Profil Aset, jadwal, laporan. Lateral & Switching punya tab sendiri.
   S.items = semua.filter(it => it.jenisAset === 'gardu');
-  S.jaringan = semua.filter(it => it.jenisAset !== 'gardu');
-  S.jarBy = {}; S.jaringan.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => S.jarBy[c] = it));
+  S.jaringan = semua.filter(it => it.jenisAset !== 'gardu' && !it.dihapus);
+  S.jarHapus = semua.filter(it => it.jenisAset !== 'gardu' && it.dihapus);   // dihapus Admin: hanya tampil di kartu "Terhapus"
+  S.jarBy = {}; S.jaringan.forEach(it => (it.kodeAlias || []).concat([norm(it.kode), norm(it.kunci || it.kode)]).forEach(c => S.jarBy[c] = it));
   S.byCode = {};
   S.items.forEach(it => (it.kodeAlias || [norm(it.kode)]).concat([norm(it.kode)]).forEach(c => S.byCode[c] = it));
   S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => { const z = normNol(c); if (!S.byCode[z]) S.byCode[z] = it; }));
@@ -1137,8 +1140,8 @@ function applyList(data) {
   renderDashboard();
   renderTable();
   if (S.map) renderMap();
-  if (location.hash.startsWith('#/lateral')) renderJaringan('lateral');
-  if (location.hash.startsWith('#/switching')) renderJaringan('switching');
+  { const pj = location.hash.replace(/^#\/?/, '').split('/');   // jangan timpa form ubah/tambah yang sedang diisi
+    if ((pj[0] === 'lateral' || pj[0] === 'switching') && !$('#jfSimpan') && !$('#jgSimpan')) renderJaringan(pj[0], pj[1] ? decodeURIComponent(pj[1]) : ''); }
 }
 
 /* =====================================================
@@ -1451,7 +1454,7 @@ function renderMap() {
     const kel = kelompokJar(x.jenisAset); if (!kel || !lapis(kel) || !adaKoord(x)) return;
     const icon = L.divIcon({ className: 'jar-ico jar-' + kel, html: kel === 'lateral' ? '<i></i>' : '<b></b>', iconSize: [16, 16], iconAnchor: [8, 8] });
     const m = L.marker([+x.latitude, +x.longitude], { icon, zIndexOffset: -100 });
-    m.bindPopup(`<b>${esc(x.namaGardu || x.kode)}</b><br>${JENIS_ASET[x.jenisAset] || ''}${x.adaFco ? ' · Ada FCO' : ''}${x.alamat && x.alamat !== '-' ? '<br>' + esc(x.alamat) : ''}<br><a href="#/${kel}">Daftar ${kel === 'lateral' ? 'Lateral' : 'Switching'} →</a>`);
+    m.bindPopup(`<b>${esc(x.namaGardu || x.kode)}</b><br>${JENIS_ASET[x.jenisAset] || ''}${x.adaFco ? ' · Ada FCO' : ''}${x.alamat && x.alamat !== '-' ? '<br>' + esc(x.alamat) : ''}<br><a href="${esc(linkJar(x))}">Lihat detail →</a>`);
     m.addTo(S.markers); S.markerBy[norm(x.kode)] = m; shownJar++;
   });
   if (lapis('gardu')) S.items.forEach(x => {
@@ -2180,12 +2183,17 @@ function jenisAsetKlien(x) {
 }
 const kelompokJar = j => KELOMPOK_JAR.lateral.includes(j) ? 'lateral' : KELOMPOK_JAR.switching.includes(j) ? 'switching' : '';
 const adaKoord = x => { const la = parseFloat(x.latitude), lo = parseFloat(x.longitude); return isFinite(la) && isFinite(lo) && la && lo; };
-const S_JAR = { lateral: { q: '', j: '', fco: false, kosong: false }, switching: { q: '', j: '', kosong: false } };
-function renderJaringan(kel) {
+const S_JAR = { lateral: { q: '', j: '', fco: false, kosong: false, sama: false, hapus: false }, switching: { q: '', j: '', kosong: false, sama: false, hapus: false } };
+function renderJaringan(kel, kunci) {
   const box = $('#' + kel + 'Body'); if (!box) return;
+  if (kunci === 'baru') { if (isAdmin()) formJaringan(kel, null); else location.replace('#/' + kel); return; }
+  if (kunci) return detailJaringan(kel, kunci);
   const F = S_JAR[kel], semua = (S.jaringan || []).filter(x => kelompokJar(x.jenisAset) === kel);
+  const terhapus = (S.jarHapus || []).filter(x => kelompokJar(x.jenisAset) === kel);
+  const kembar = kembarKoord(), nKembar = semua.filter(x => kembar.has(x)).length;
+  if (F.hapus && !terhapus.length) F.hapus = false;
   const q = F.q.toLowerCase().trim();
-  const rows = semua.filter(x => (!F.j || x.jenisAset === F.j) && (!F.fco || x.adaFco) && (!F.kosong || !adaKoord(x)) &&
+  const rows = (F.hapus ? terhapus : semua).filter(x => (!F.j || x.jenisAset === F.j) && (!F.fco || x.adaFco) && (!F.kosong || !adaKoord(x)) && (!F.sama || kembar.has(x)) &&
     (!q || (x.namaGardu + ' ' + x.kode + ' ' + (x.alamat || '')).toLowerCase().includes(q)))
     .sort((a, b) => KELOMPOK_JAR[kel].indexOf(a.jenisAset) - KELOMPOK_JAR[kel].indexOf(b.jenisAset) || String(a.namaGardu).localeCompare(String(b.namaGardu), 'id'));
   const hit = j => semua.filter(x => x.jenisAset === j).length;
@@ -2197,18 +2205,21 @@ function renderJaringan(kel) {
       ${KELOMPOK_JAR[kel].map(j => `<button type="button" class="card kpi jar-kpi ${F.j === j ? 'on' : ''}" data-jarj="${j}"><div class="label">${JENIS_ASET[j]}</div><div class="value num">${fmt(hit(j))}</div><div class="foot">titik</div></button>`).join('')}
       ${kel === 'lateral' ? `<button type="button" class="card kpi jar-kpi ${F.fco ? 'on' : ''}" data-jarfco="1"><div class="label">Ada FCO</div><div class="value num">${fmt(semua.filter(x => x.adaFco).length)}</div><div class="foot">titik</div></button>` : ''}
       <button type="button" class="card kpi jar-kpi ${F.kosong ? 'on' : ''}" data-jarkosong="1"><div class="label">Koordinat kosong</div><div class="value num">${fmt(tanpa)}</div><div class="foot">perlu dilengkapi</div></button>
+      ${nKembar ? `<button type="button" class="card kpi jar-kpi ${F.sama ? 'on' : ''}" data-jarsama="1"><div class="label">Koordinat sama</div><div class="value num">${fmt(nKembar)}</div><div class="foot">perlu dicek (duplikat?)</div></button>` : ''}
+      ${isAdmin() && terhapus.length ? `<button type="button" class="card kpi jar-kpi ${F.hapus ? 'on' : ''}" data-jarhapus="1"><div class="label">Terhapus</div><div class="value num">${fmt(terhapus.length)}</div><div class="foot">bisa dipulihkan</div></button>` : ''}
     </div>
     <div class="card">
       <h3>${judul}</h3><p class="sub">${ket} Tidak dihitung sebagai gardu.</p>
       <div class="toolbar" style="margin:0 0 10px">
         <input type="search" id="${kel}Cari" placeholder="Cari nama atau alamat…" value="${esc(F.q)}">
         <select id="${kel}Jenis"><option value="">Semua jenis</option>${KELOMPOK_JAR[kel].map(j => `<option value="${j}" ${F.j === j ? 'selected' : ''}>${JENIS_ASET[j]}</option>`).join('')}</select>
-        <span class="muted">${fmt(rows.length)} dari ${fmt(semua.length)} titik</span>
+        <span class="muted">${fmt(rows.length)} dari ${fmt(F.hapus ? terhapus.length : semua.length)} titik${F.hapus ? ' terhapus' : ''}</span>
+        ${isAdmin() ? `<a class="btn primary" href="#/${kel}/baru" style="margin-left:auto">+ Tambah ${kel === 'lateral' ? 'Lateral' : 'Switching'}</a>` : ''}
       </div>
       <div class="table-wrap"><table class="data jar-tbl"><thead><tr><th>Nama</th><th>Jenis</th><th>Alamat</th><th>Koordinat</th><th></th></tr></thead><tbody>
-      ${rows.map(x => `<tr><td><b>${esc(x.namaGardu || x.kode)}</b>${x.adaFco ? ' <span class="prio prio-P4">Ada FCO</span>' : ''}</td><td>${JENIS_ASET[x.jenisAset] || ''}</td><td>${esc(x.alamat && x.alamat !== '-' ? x.alamat : '')}</td>
+      ${rows.map(x => `<tr class="jar-row" data-jarlink="${esc(linkJar(x))}"><td><a href="${esc(linkJar(x))}"><b>${esc(x.namaGardu || x.kode)}</b></a>${x.adaFco ? ' <span class="prio prio-P4">Ada FCO</span>' : ''}${kembar.has(x) ? ' <span class="prio prio-P3" title="Koordinat sama dengan titik lain">Koordinat sama</span>' : ''}${x.fotoJar ? ' <span class="muted" title="Ada foto">📷</span>' : ''}</td><td>${JENIS_ASET[x.jenisAset] || ''}</td><td>${esc(x.alamat && x.alamat !== '-' ? x.alamat : '')}</td>
         <td>${adaKoord(x) ? `<a href="https://www.google.com/maps?q=${x.latitude},${x.longitude}" target="_blank" rel="noopener">${fmt(+x.latitude, 5)}, ${fmt(+x.longitude, 5)}</a>` : '<span class="prio prio-P3">Koordinat kosong</span>'}</td>
-        <td>${adaKoord(x) ? `<a class="btn" style="height:30px" href="#/peta/${encodeURIComponent(x.kode)}">Peta</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tidak ada yang cocok.</td></tr>'}
+        <td>${adaKoord(x) && !x.dihapus ? `<a class="btn" style="height:30px" href="#/peta/${encodeURIComponent(x.kode)}">Peta</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tidak ada yang cocok.</td></tr>'}
       </tbody></table></div>
     </div>`;
   const cari = $('#' + kel + 'Cari');
@@ -2217,6 +2228,204 @@ function renderJaringan(kel) {
   box.querySelectorAll('[data-jarj]').forEach(b => b.addEventListener('click', () => { F.j = F.j === b.dataset.jarj ? '' : b.dataset.jarj; renderJaringan(kel); }));
   box.querySelectorAll('[data-jarfco]').forEach(b => b.addEventListener('click', () => { F.fco = !F.fco; renderJaringan(kel); }));
   box.querySelectorAll('[data-jarkosong]').forEach(b => b.addEventListener('click', () => { F.kosong = !F.kosong; renderJaringan(kel); }));
+  box.querySelectorAll('[data-jarsama]').forEach(b => b.addEventListener('click', () => { F.sama = !F.sama; renderJaringan(kel); }));
+  box.querySelectorAll('[data-jarhapus]').forEach(b => b.addEventListener('click', () => { F.hapus = !F.hapus; renderJaringan(kel); }));
+  box.querySelectorAll('[data-jarlink]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a,button')) location.hash = tr.dataset.jarlink; }));
+}
+
+/* ---------- Detail / ubah / hapus / tambah titik Lateral & Switching ---------- */
+const POSISI_LABEL = { NO: 'NO (normal terbuka)', NC: 'NC (normal tertutup)' };
+const kunciJar = x => x.kunci || x.kode;
+const linkJar = x => '#/' + kelompokJar(x.jenisAset) + '/' + encodeURIComponent(kunciJar(x));
+const kunciKoord = x => adaKoord(x) ? (+x.latitude).toFixed(6) + ',' + (+x.longitude).toFixed(6) : '';
+function kembarKoord() {   // titik jaringan (aktif) yang koordinatnya persis sama dengan titik lain
+  const by = {};
+  (S.jaringan || []).forEach(x => { const k = kunciKoord(x); if (k) (by[k] = by[k] || []).push(x); });
+  const out = new Map();
+  Object.values(by).forEach(g => { if (g.length > 1) g.forEach(x => out.set(x, g.filter(y => y !== x))); });
+  return out;
+}
+function cariJar(kunci) { return (S.jaringan || []).concat(S.jarHapus || []).find(x => kunciJar(x) === kunci); }
+function pasangJar(item) {   // perbarui satu titik di memori setelah disimpan (tanpa memuat ulang semua data)
+  if (!item) return;
+  item.jenisAset = item.jenisAset || jenisAsetKlien(item);
+  S.jaringan = (S.jaringan || []).filter(x => kunciJar(x) !== item.kunci);
+  S.jarHapus = (S.jarHapus || []).filter(x => kunciJar(x) !== item.kunci);
+  (item.dihapus ? S.jarHapus : S.jaringan).push(item);
+  S.jarBy = {}; S.jaringan.forEach(it => (it.kodeAlias || []).concat([norm(it.kode), norm(kunciJar(it))]).forEach(c => S.jarBy[c] = it));
+  try { const c = JSON.parse(localStorage.getItem(LIST_KEY) || 'null'); if (c && c.items) { c.items = c.items.filter(x => (x.kunci || '') !== item.kunci); c.items.push(item); localStorage.setItem(LIST_KEY, JSON.stringify(c)); } } catch (e) {}
+  if (S.map) renderMap();
+  if ($('#dashBody') && S.items.length) renderDashboard();
+}
+function detailJaringan(kel, kunci) {
+  const box = $('#' + kel + 'Body');
+  const x = cariJar(kunci);
+  if (!x) { box.innerHTML = `<div class="card empty"><b>Titik "${esc(kunci)}" tidak ditemukan.</b><br><br><a href="#/${kel}">‹ Kembali ke daftar</a></div>`; return; }
+  if (kelompokJar(x.jenisAset) !== kel) { location.replace(linkJar(x)); return; }
+  const sw = kel === 'switching';
+  const kembar = kembarKoord().get(x) || [];
+  const fact = (k, v) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const kos = '<span class="muted">–</span>';
+  const maps = adaKoord(x) ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.latitude + ',' + x.longitude) : '';
+  box.innerHTML = `
+    <div class="detail-head">
+      <div><a href="#/${kel}" class="muted">‹ Daftar ${kel === 'lateral' ? 'Lateral' : 'Switching'}</a>
+        <h2>${esc(x.namaGardu || x.kode)}</h2>
+        <div class="muted">${JENIS_ASET[x.jenisAset] || ''}${x.adaFco ? ' · <span class="prio prio-P4">Ada FCO</span>' : ''}${x.penyulang ? ' · Penyulang ' + esc(x.penyulang) : ''}${x.dihapus ? ' · <span class="prio prio-P0">Terhapus</span>' : ''}</div></div>
+      <div class="actions">
+        ${adaKoord(x) && !x.dihapus ? `<a class="btn" href="#/peta/${encodeURIComponent(x.kode)}">Lihat di peta</a>` : ''}
+        ${maps ? `<a class="btn" href="${maps}" target="_blank" rel="noopener">Navigasi</a>` : ''}
+        ${isAdmin() ? (x.dihapus ? '<button class="btn primary" id="jarPulih">Pulihkan</button>' : '<button class="btn primary" id="jarUbah">Ubah data</button><button class="btn danger" id="jarHapus">Hapus</button>') : ''}
+      </div>
+    </div>
+    ${x.dihapus ? `<div class="banner show" style="margin:0 0 12px">Titik ini <b>dihapus</b>${x.diubahOleh ? ' oleh ' + esc(x.diubahOleh) : ''}${x.diubahTs ? ' pada ' + fmtDate(x.diubahTs) : ''}. Alasan: ${esc(x.alasanHapus || '-')}. Tidak tampil di daftar dan peta. Data asli di sheet tidak dihapus.</div>` : ''}
+    ${kembar.length && !x.dihapus ? `<div class="banner show" style="margin:0 0 12px;background:rgba(240,140,0,.12);border-color:var(--warn)">Koordinatnya <b>persis sama</b> dengan ${kembar.map(y => `<a href="${linkJar(y)}">${esc(y.namaGardu || y.kode)}</a>`).join(', ')}. Mungkin duplikat atau salah koordinat: periksa lalu ubah koordinat atau hapus yang dobel.</div>` : ''}
+    <div class="grid ident">
+      <div><div class="photo" id="jarFoto">${x.fotoJar ? `<img src="${esc(x.fotoJar)}" alt="Foto ${esc(x.namaGardu || x.kode)}" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('Foto tidak tersedia'))">` : 'Belum ada foto'}</div>
+        ${isAdmin() && !x.dihapus ? '<button class="btn" id="jarGantiFoto" style="margin-top:8px;width:100%">' + (x.fotoJar ? 'Ganti foto' : 'Tambah foto') + '</button>' : ''}
+        <div id="jarFotoPanel"></div></div>
+      <div class="card" id="jarCard">
+        <h3>Data ${kel === 'lateral' ? 'lateral' : 'switching'}</h3>
+        <div class="facts">
+          ${fact('Nama', esc(x.namaGardu || x.kode))}
+          ${fact('Jenis', (JENIS_ASET[x.jenisAset] || '') + (x.adaFco ? ' · Ada FCO' : ''))}
+          ${fact('Penyulang asal', x.penyulang ? esc(x.penyulang) : '<span class="muted">Belum diisi</span>')}
+          ${fact('Alamat', x.alamat ? esc(x.alamat) : kos)}
+          ${fact('Koordinat', adaKoord(x) ? `<a href="${maps}" target="_blank" rel="noopener">${fmt(+x.latitude, 6)}, ${fmt(+x.longitude, 6)}</a>` : '<span class="prio prio-P3">Koordinat kosong</span>')}
+          ${sw || x.merk ? fact('Merk', x.merk ? esc(x.merk) : kos) : ''}
+          ${sw || x.posisi ? fact('Posisi normal', x.posisi ? POSISI_LABEL[x.posisi] || esc(x.posisi) : kos) : ''}
+          ${fact('Keterangan', x.keterangan ? esc(x.keterangan) : kos)}
+          ${x.kunci && x.kunci !== x.kode && !/^J-/.test(x.kunci) ? fact('Nama di sheet', esc(x.kunci)) : ''}
+          ${x.baru ? fact('Asal data', 'Ditambahkan dari aplikasi') : ''}
+          ${x.diubahOleh ? fact('Terakhir diubah', esc(x.diubahOleh) + (x.diubahTs ? ' · ' + fmtDate(x.diubahTs) : '')) : ''}
+        </div>
+        <p class="sub" style="margin-top:10px">Perubahan dari aplikasi disimpan di sheet <b>DATA JARINGAN</b>; Rekap Responses dan BOARD tidak diubah.</p>
+      </div>
+    </div>`;
+  const on = (id, fn) => { const b = $('#' + id); if (b) b.addEventListener('click', fn); };
+  on('jarUbah', () => formJaringan(kel, x));
+  on('jarGantiFoto', () => fotoJaringan(kel, x));
+  on('jarHapus', () => {
+    const w = bukaModal(`<h3>Hapus ${esc(x.namaGardu || x.kode)}?</h3>
+      <p class="sub">Titik ini disembunyikan dari daftar, peta, dan hitungan. Data asli di sheet tetap ada, dan titik bisa <b>dipulihkan</b> dari kartu "Terhapus".</p>
+      ${olehHtml()}<div class="errors" id="mErr"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" data-tutup>Batal</button><button class="btn danger" id="mOk">Hapus</button></div>`);
+    w.querySelector('#mAlasan').placeholder = 'contoh: duplikat dari Lat. Binaka';
+    w.querySelector('#mOk').onclick = () => kirimJar(w, { aksi: 'hapus', kunci: kunciJar(x), alasan: w.querySelector('#mAlasan').value.trim() }, 'Hapus', true);
+  });
+  on('jarPulih', () => {
+    const w = bukaModal(`<h3>Pulihkan ${esc(x.namaGardu || x.kode)}?</h3><p class="sub">Titik tampil lagi di daftar dan peta.</p><div class="field"><label>Nama Anda *</label><input id="mOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
+      <div class="errors" id="mErr"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" data-tutup>Batal</button><button class="btn primary" id="mOk">Pulihkan</button></div>`);
+    w.querySelector('#mOk').onclick = () => kirimJar(w, { aksi: 'pulihkan', kunci: kunciJar(x) }, 'Pulihkan');
+  });
+}
+/* Kirim dari kotak dialog (hapus / pulihkan) */
+async function kirimJar(w, body, teks, perluAlasan) {
+  const oleh = w.querySelector('#mOleh').value.trim(), err = w.querySelector('#mErr');
+  const msg = !oleh ? 'Isi nama Anda.' : perluAlasan && !body.alasan ? 'Isi alasannya (misal: duplikat dari ...).' : '';
+  if (msg) { err.textContent = msg; err.classList.add('show'); return; }
+  const b = w.querySelector('#mOk'); b.disabled = true; b.textContent = 'Menyimpan…';
+  try {
+    const r = await apiPost('jaringan', Object.assign({ oleh }, body));
+    localStorage.setItem('petugas', oleh);
+    pasangJar(r.item); w.remove(); toast(r.message || 'Tersimpan');
+    if (r.item) { if (location.hash === linkJar(r.item)) route(); else location.hash = linkJar(r.item); }
+  } catch (e) { err.textContent = 'Gagal: ' + e.message; err.classList.add('show'); b.disabled = false; b.textContent = teks; }
+}
+/* Form ubah (x ada) atau tambah titik baru (x kosong) */
+function formJaringan(kel, x) {
+  const baru = !x;
+  const v = x ? { nama: x.namaGardu || x.kode, jenis: x.jenisAset, latitude: adaKoord(x) ? String(x.latitude) : '', longitude: adaKoord(x) ? String(x.longitude) : '', alamat: x.alamat || '', penyulang: x.penyulang || '', merk: x.merk || '', posisi: x.posisi || '', keterangan: x.keterangan || '' }
+    : { nama: '', jenis: KELOMPOK_JAR[kel][0], latitude: '', longitude: '', alamat: '', penyulang: '', merk: '', posisi: '', keterangan: '' };
+  const box = baru ? $('#' + kel + 'Body') : $('#jarCard');
+  const peny = [...new Set(S.items.map(g => g.penyulang).filter(p => p && p !== '-'))].sort();
+  box.innerHTML = `${baru ? `<div class="detail-head"><div><a href="#/${kel}" class="muted">‹ Daftar ${kel === 'lateral' ? 'Lateral' : 'Switching'}</a><h2>Tambah titik ${kel === 'lateral' ? 'Lateral' : 'Switching'}</h2></div></div><div class="card">` : ''}
+    <h3>${baru ? 'Data titik baru' : 'Ubah data ' + esc(v.nama)}</h3>
+    <p class="sub">Disimpan di sheet DATA JARINGAN dan dicatat di LOG EDIT APLIKASI. Rekap Responses dan BOARD tidak diubah.</p>
+    <div class="row2">
+      <div class="field"><label>Nama *</label><input data-jf="nama" value="${esc(v.nama)}" placeholder="${kel === 'lateral' ? 'contoh: Lat. Hiliweto' : 'contoh: LBS Tumori'}"></div>
+      <div class="field"><label>Jenis *</label><select data-jf="jenis">${Object.keys(JENIS_ASET).map(j => `<option value="${j}" ${j === v.jenis ? 'selected' : ''}>${JENIS_ASET[j]}</option>`).join('')}</select></div>
+      <div class="field"><label>Penyulang asal</label><input data-jf="penyulang" value="${esc(v.penyulang)}" list="dlPenyJar" placeholder="pilih atau ketik"></div>
+      <div class="field"><label>Alamat</label><input data-jf="alamat" value="${esc(v.alamat)}"></div>
+      <div class="field"><label>Latitude</label><input data-jf="latitude" value="${esc(v.latitude)}" inputmode="decimal" placeholder="1.28553"></div>
+      <div class="field"><label>Longitude</label><input data-jf="longitude" value="${esc(v.longitude)}" inputmode="decimal" placeholder="97.61392"></div>
+      <div class="field jf-sw"><label>Merk</label><input data-jf="merk" value="${esc(v.merk)}" placeholder="tidak wajib"></div>
+      <div class="field jf-sw"><label>Posisi normal</label><select data-jf="posisi"><option value="">– belum diketahui –</option>${Object.keys(POSISI_LABEL).map(p => `<option value="${p}" ${p === v.posisi ? 'selected' : ''}>${POSISI_LABEL[p]}</option>`).join('')}</select></div>
+    </div>
+    <div class="field"><label>Keterangan</label><textarea data-jf="keterangan" rows="2">${esc(v.keterangan)}</textarea></div>
+    <datalist id="dlPenyJar">${peny.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px"><button type="button" class="btn" id="jfGps">Pakai lokasi HP saat ini</button><button type="button" class="btn" id="jfAlamat">Isi alamat dari titik koordinat</button><button type="button" class="btn" id="jfKosong">Kosongkan koordinat</button></div>
+    <div class="row2"><div class="field"><label>Nama Anda *</label><input id="jfOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div></div>
+    <div class="errors" id="jfErr"></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="jfSimpan">${baru ? 'Tambahkan' : 'Simpan'}</button><button class="btn" id="jfBatal">Batal</button></div>${baru ? '</div>' : ''}`;
+  const q = k => box.querySelector(`[data-jf="${k}"]`);
+  const swTampil = () => { const s = KELOMPOK_JAR.switching.includes(q('jenis').value); box.querySelectorAll('.jf-sw').forEach(e => e.style.display = s ? '' : 'none'); };
+  swTampil(); q('jenis').addEventListener('change', swTampil);
+  if (baru) q('nama').focus();
+  $('#jfBatal').onclick = () => baru ? go('#/' + kel) : route();
+  $('#jfKosong').onclick = () => { q('latitude').value = ''; q('longitude').value = ''; };
+  $('#jfGps').onclick = () => {
+    if (!navigator.geolocation) return toast('Lokasi HP tidak tersedia');
+    const b = $('#jfGps'); b.textContent = 'Mencari lokasi…';
+    navigator.geolocation.getCurrentPosition(p => {
+      q('latitude').value = p.coords.latitude.toFixed(7); q('longitude').value = p.coords.longitude.toFixed(7);
+      b.textContent = 'Lokasi HP dipakai (±' + Math.round(p.coords.accuracy) + ' m)';
+    }, () => { b.textContent = 'Gagal ambil lokasi, coba lagi'; }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $('#jfAlamat').onclick = async () => {
+    const n = k => { const a = parseFloat(String(q(k).value).replace(',', '.')); return isFinite(a) && a ? a : null; };
+    const la = n('latitude'), lo = n('longitude'), b = $('#jfAlamat');
+    if (la == null || lo == null) return toast('Isi latitude & longitude dulu');
+    b.disabled = true; b.textContent = 'Mencari alamat…';
+    try { const r = await api('alamat', { lat: la, lng: lo }); q('alamat').value = r.alamat; toast('Alamat diisi dari Google Maps, periksa dulu lalu simpan'); }
+    catch (e) { toast('Alamat tidak bisa diambil: ' + e.message); }
+    finally { b.disabled = false; b.textContent = 'Isi alamat dari titik koordinat'; }
+  };
+  $('#jfSimpan').onclick = async () => {
+    const nilai = {};
+    box.querySelectorAll('[data-jf]').forEach(i => { const k = i.dataset.jf, s = i.value.trim(); if (baru ? s !== '' : s !== String(v[k] || '')) nilai[k] = s; });
+    if (baru) nilai.jenis = q('jenis').value;
+    if (!KELOMPOK_JAR.switching.includes(q('jenis').value)) { delete nilai.merk; delete nilai.posisi; }
+    if (nilai.latitude !== undefined || nilai.longitude !== undefined) { nilai.latitude = q('latitude').value.trim(); nilai.longitude = q('longitude').value.trim(); }
+    const err = $('#jfErr'), oleh = $('#jfOleh').value.trim();
+    const la = nilai.latitude, lo = nilai.longitude;
+    const msg = !q('nama').value.trim() ? 'Nama wajib diisi.' : !Object.keys(nilai).length ? 'Belum ada yang diubah.' : !oleh ? 'Isi nama Anda.'
+      : la !== undefined && ((la === '') !== (lo === '')) ? 'Isi latitude dan longitude dua-duanya, atau kosongkan dua-duanya.' : '';
+    if (msg) { err.textContent = msg; err.classList.add('show'); return; }
+    const b = $('#jfSimpan'); b.disabled = true; b.textContent = 'Menyimpan…';
+    try {
+      const r = await apiPost('jaringan', { aksi: baru ? 'tambah' : 'ubah', kunci: x ? kunciJar(x) : '', oleh, nilai });
+      localStorage.setItem('petugas', oleh);
+      pasangJar(r.item); toast(r.message || 'Tersimpan');
+      if (r.item) { if (location.hash === linkJar(r.item)) route(); else location.hash = linkJar(r.item); }
+    } catch (e) { err.textContent = 'Gagal: ' + e.message; err.classList.add('show'); b.disabled = false; b.textContent = baru ? 'Tambahkan' : 'Simpan'; }
+  };
+}
+function fotoJaringan(kel, x) {
+  const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+  inp.addEventListener('change', async () => {
+    const file = inp.files && inp.files[0]; if (!file) return;
+    let data;
+    try { data = await compressImage(file, '', 1600); } catch (e) { return toast('File ini bukan foto yang bisa dibaca'); }
+    const p = $('#jarFotoPanel');
+    p.innerHTML = `<div class="card ganti-panel"><h3>Foto baru</h3><img src="${data}" alt="Pratinjau foto baru">
+      <p class="sub">Disimpan di Google Drive (Foto Inspeksi Gardu / Lateral &amp; Switching). Foto lama tidak dihapus.</p>
+      <div class="field"><label>Nama Anda *</label><input id="jgOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
+      <div class="errors" id="jgErr"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="jgSimpan" type="button">Simpan foto</button><button class="btn" id="jgBatal" type="button">Batal</button></div></div>`;
+    $('#jgBatal').onclick = () => { p.innerHTML = ''; };
+    $('#jgSimpan').onclick = async () => {
+      const oleh = $('#jgOleh').value.trim(), err = $('#jgErr');
+      if (!oleh) { err.textContent = 'Isi nama Anda.'; err.classList.add('show'); return; }
+      const b = $('#jgSimpan'); b.disabled = true; b.textContent = 'Mengunggah…';
+      try {
+        const r = await apiPost('jaringan', { aksi: 'foto', kunci: kunciJar(x), oleh, data: data.split(',')[1], mime: 'image/jpeg' });
+        localStorage.setItem('petugas', oleh);
+        pasangJar(r.item); toast(r.message || 'Foto tersimpan'); route();
+      } catch (e) { err.textContent = 'Gagal: ' + e.message; err.classList.add('show'); b.disabled = false; b.textContent = 'Simpan foto'; }
+    };
+  });
+  inp.click();
 }
 
 function renderJadwal() {
@@ -3146,7 +3355,7 @@ function route() {
   const whenReady = fn => { if (S.items.length) fn(); else { const t = setInterval(() => { if (S.items.length) { clearInterval(t); fn(); } }, 200); } };
   if (view === 'jadwal') whenReady(renderJadwal);
   if (view === 'profil') whenReady(renderProfil);
-  if (view === 'lateral' || view === 'switching') whenReady(() => renderJaringan(view));
+  if (view === 'lateral' || view === 'switching') whenReady(() => renderJaringan(view, parts[1] ? decodeURIComponent(parts[1]) : ''));
   if (view === 'qr') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; const go2 = () => whenReady(() => renderQR(k)); window.qrcode ? go2() : setTimeout(go2, 600); }
   if (view === 'laporan' && !$('#lapBulan').value) { const d = new Date(); $('#lapBulan').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); loadLaporan(); }
   if (view === 'input') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; if (!FM || norm(FM.kode) !== norm(k) || !k) whenReady(() => showInput(k)); else $('#stickySave').classList.add('show'); }
