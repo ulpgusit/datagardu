@@ -326,6 +326,12 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 5000; display: none; place-items: center; cursor: zoom-out; }
 .lightbox img { max-width: 94vw; max-height: 92vh; border-radius: 8px; }
 .login form { border-top: 6px solid var(--navy); }
+.map-lapis { display: inline-flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: var(--fs-2); }
+.map-lapis label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+.jar-ico i { display: block; width: 11px; height: 11px; margin: 2px; transform: rotate(45deg); background: #6a4fc2; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.jar-ico b { display: block; width: 0; height: 0; margin: 1px 0 0 1px; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 13px solid #0a2f55; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.jar-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.jar-kpi.on { outline: 2px solid var(--accent); }
 .peran-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-1); font-weight: 800; letter-spacing: .5px; background: #f5b800; color: #0a2f55; vertical-align: 1px; }
 .peran-chip.viewer { background: rgba(255,255,255,.18); color: #fff; }
 body[data-peran="viewer"] .bisa-ubah { display: none !important; }
@@ -668,6 +674,8 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
     <a href="#/dashboard" data-view="dashboard">Dashboard</a>
     <a href="#/peta" data-view="peta">Peta</a>
     <a href="#/daftar" data-view="daftar">Daftar Gardu</a>
+    <a href="#/lateral" data-view="lateral">Lateral</a>
+    <a href="#/switching" data-view="switching">Switching</a>
     <a href="#/profil" data-view="profil">Profil Aset</a>
     <a href="#/jadwal" data-view="jadwal">Jadwal</a>
     <a href="#/laporan" data-view="laporan">Laporan</a>
@@ -700,6 +708,7 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
         <option value="ompong">Tanpa trafo (ompong)</option>
         <option value="nonaktif">Tidak beroperasi</option>
       </select>
+      <span class="map-lapis" id="mapLapis"><label><input type="checkbox" data-lapis="gardu" checked> Gardu</label><label><input type="checkbox" data-lapis="lateral"> Lateral</label><label><input type="checkbox" data-lapis="switching"> Switching</label></span>
       <span class="muted" id="mapInfo"></span>
     </div>
     <div class="legend" id="mapLegend"></div>
@@ -749,6 +758,10 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
       </table>
     </div>
   </section>
+
+  <!-- ================= LATERAL & SWITCHING ================= -->
+  <section class="view" id="view-lateral"><div id="lateralBody"><p class="muted">Memuat…</p></div></section>
+  <section class="view" id="view-switching"><div id="switchingBody"><p class="muted">Memuat…</p></div></section>
 
   <!-- ================= DETAIL ================= -->
   <section class="view" id="view-gardu">
@@ -1105,11 +1118,17 @@ function applyList(data) {
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.temuanPrio = data.temuanPrio || null; S.temuanBeban = data.temuanBeban || null;
   if (!adaPertanyaan && S.pertanyaan.length && location.hash.startsWith('#/gardu/')) setTimeout(route, 0);   // link/QR langsung ke gardu
-  S.items = (data.items || []).map(it => {
+  const semua = (data.items || []).map(it => {
     const ts = [it.ringkas && it.ringkas.lwbp, it.ringkas && it.ringkas.wbp].filter(Boolean).map(x => x.ts || 0);
     it.tsTerakhir = it.tsTerakhir || (ts.length ? Math.max(...ts) : null);
+    it.jenisAset = jenisAsetKlien(it);
+    if (it.jenisAset !== 'gardu' && it.adaFco === undefined) it.adaFco = /\bfco\b/i.test(it.namaGardu + ' ' + it.kode);
     return it;
   });
+  // Hanya gardu distribusi yang dihitung di Dashboard, Daftar, Profil Aset, jadwal, laporan. Lateral & Switching punya tab sendiri.
+  S.items = semua.filter(it => it.jenisAset === 'gardu');
+  S.jaringan = semua.filter(it => it.jenisAset !== 'gardu');
+  S.jarBy = {}; S.jaringan.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => S.jarBy[c] = it));
   S.byCode = {};
   S.items.forEach(it => (it.kodeAlias || [norm(it.kode)]).concat([norm(it.kode)]).forEach(c => S.byCode[c] = it));
   S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => { const z = normNol(c); if (!S.byCode[z]) S.byCode[z] = it; }));
@@ -1118,6 +1137,8 @@ function applyList(data) {
   renderDashboard();
   renderTable();
   if (S.map) renderMap();
+  if (location.hash.startsWith('#/lateral')) renderJaringan('lateral');
+  if (location.hash.startsWith('#/switching')) renderJaringan('switching');
 }
 
 /* =====================================================
@@ -1204,7 +1225,7 @@ function renderDashboard() {
 
   $('#dashBody').innerHTML = `
     <div class="grid kpis">
-      ${kpi('Total gardu', fmt(it.length), fmt(plist.length) + ' penyulang')}
+      ${kpi('Total gardu', fmt(it.length), fmt(plist.length) + ' penyulang' + ((S.jaringan || []).length ? ` · <a href="#/lateral">${fmt(S.jaringan.filter(x => kelompokJar(x.jenisAset) === 'lateral').length)} lateral</a> · <a href="#/switching">${fmt(S.jaringan.filter(x => kelompokJar(x.jenisAset) === 'switching').length)} switching</a> tidak dihitung` : ''))}
       ${kpi('Total kapasitas', fmt(totalKva) + '<small style="font-size:var(--fs-3);font-weight:600"> kVA</small>', avgLoad != null ? 'Rata-rata beban ' + fmt(avgLoad, 1) + '%' : '')}
       ${kpi(STATUS.over.icon + ' Overload', fmt(cnt.over), pct(cnt.over), 'over', 'bg-over')}
       ${kpi(STATUS.normal.icon + ' Normal', fmt(cnt.normal), pct(cnt.normal), 'normal', 'bg-normal')}
@@ -1417,13 +1438,23 @@ function renderMap() {
     S.map = L.map('map', { preferCanvas: true }).setView([1.29, 97.6], 11);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(S.map);
     S.markers = L.layerGroup().addTo(S.map);
-    $('#mapLegend').innerHTML = STATUS_ORDER.map(k => `<span><i class="bg-${k}" style="border-radius:50%"></i>${STATUS[k].icon} ${STATUS[k].label}</span>`).join('');
+    $('#mapLegend').innerHTML = STATUS_ORDER.map(k => `<span><i class="bg-${['ompong', 'nonaktif'].includes(k) ? 'nodata' : k}" style="border-radius:50%"></i>${STATUS[k].icon} ${STATUS[k].label}</span>`).join('') +
+      '<span><span class="jar-ico jar-lateral" style="display:inline-block;width:16px;height:16px;vertical-align:middle"><i></i></span> Lateral</span><span><span class="jar-ico jar-switching" style="display:inline-block;width:16px;height:16px;vertical-align:middle"><b></b></span> Switching</span>';
   }
   const p = $('#mapPenyulang').value, st = $('#mapStatus').value;
   S.markers.clearLayers(); S.markerBy = {};
   const pts = [];
-  let noCoord = 0, shown = 0;
-  S.items.forEach(x => {
+  let noCoord = 0, shown = 0, shownJar = 0;
+  const lapis = k => { const c = document.querySelector(`[data-lapis="${k}"]`); return c ? c.checked : k === 'gardu'; };
+  // Lateral & Switching: simbol berbeda (belah ketupat = lateral, segitiga = switching), tidak ikut saringan penyulang/status beban
+  (S.jaringan || []).forEach(x => {
+    const kel = kelompokJar(x.jenisAset); if (!kel || !lapis(kel) || !adaKoord(x)) return;
+    const icon = L.divIcon({ className: 'jar-ico jar-' + kel, html: kel === 'lateral' ? '<i></i>' : '<b></b>', iconSize: [16, 16], iconAnchor: [8, 8] });
+    const m = L.marker([+x.latitude, +x.longitude], { icon, zIndexOffset: -100 });
+    m.bindPopup(`<b>${esc(x.namaGardu || x.kode)}</b><br>${JENIS_ASET[x.jenisAset] || ''}${x.adaFco ? ' · Ada FCO' : ''}${x.alamat && x.alamat !== '-' ? '<br>' + esc(x.alamat) : ''}<br><a href="#/${kel}">Daftar ${kel === 'lateral' ? 'Lateral' : 'Switching'} →</a>`);
+    m.addTo(S.markers); S.markerBy[norm(x.kode)] = m; shownJar++;
+  });
+  if (lapis('gardu')) S.items.forEach(x => {
     if (p && x.penyulang !== p) return;
     if (st && statusKey(x) !== st) return;
     const lat = parseFloat(x.latitude), lng = parseFloat(x.longitude);
@@ -1434,23 +1465,31 @@ function renderMap() {
     m.addTo(S.markers); S.markerBy[norm(x.kode)] = m; pts.push([lat, lng]); shown++;
   });
   if (pts.length && !S.mapFokus) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
-  $('#mapInfo').textContent = shown + ' gardu di peta' + (noCoord ? ' · ' + noCoord + ' tanpa koordinat' : '');
+  $('#mapInfo').textContent = shown + ' gardu di peta' + (noCoord ? ' · ' + noCoord + ' tanpa koordinat' : '') + (shownJar ? ' · ' + shownJar + ' titik lateral/switching' : '');
   setTimeout(() => S.map.invalidateSize(), 50);
 }
 ['#mapPenyulang', '#mapStatus'].forEach(s => $(s).addEventListener('change', () => { S.mapFokus = null; renderMap(); }));
+document.querySelectorAll('[data-lapis]').forEach(c => { const v = localStorage.getItem('lapis_' + c.dataset.lapis); if (v !== null) c.checked = v === '1';
+  c.addEventListener('change', () => { localStorage.setItem('lapis_' + c.dataset.lapis, c.checked ? '1' : '0'); S.mapFokus = null; renderMap(); }); });
 
 /* Cari gardu di peta: zoom + sorot */
 function cariPeta(text) {
   const t = norm(text), tl = String(text || '').toLowerCase().trim();
   if (!tl) return [];
-  return S.items.map(x => {
-    const kc = kodeCocok(x, text); let sc = 0;
+  return S.items.concat(S.jaringan || []).map(x => {
+    const kc = x.jenisAset !== 'gardu' ? 0 : kodeCocok(x, text); let sc = 0;
     if (kc === 3) sc = 100; else if (kc === 2) sc = 80; else if (kc === 1) sc = 60;
     else if ((x.namaGardu || '').toLowerCase().includes(tl)) sc = 40; else if ((x.alamat || '').toLowerCase().includes(tl)) sc = 30; else if ((x.penyulang || '').toLowerCase().includes(tl)) sc = 10;
     return [sc, x];
   }).filter(a => a[0]).sort((a, b) => b[0] - a[0] || a[1].kode.localeCompare(b[1].kode)).slice(0, 8).map(a => a[1]);
 }
 function sorotPeta(kode) {
+  const j = (S.jarBy || {})[norm(kode)];
+  if (j && S.map) {   // titik Lateral / Switching: nyalakan lapisannya lalu sorot
+    const c = document.querySelector(`[data-lapis="${kelompokJar(j.jenisAset)}"]`); if (c && !c.checked) { c.checked = true; renderMap(); }
+    const m = S.markerBy[norm(j.kode)]; if (m) { S.map.setView(m.getLatLng(), 17); m.openPopup(); } else toast((j.namaGardu || j.kode) + ' belum punya koordinat');
+    return;
+  }
   const x = S.byCode[norm(kode)]; if (!x || !S.map) return;
   $('#mapSug').classList.remove('show'); $('#mapCari').value = x.kode;
   const lat = parseFloat(x.latitude), lng = parseFloat(x.longitude);
@@ -1471,7 +1510,7 @@ let mapSugIdx = -1;
 $('#mapCari').addEventListener('input', e => {
   const r = cariPeta(e.target.value), box = $('#mapSug'); mapSugIdx = -1;
   if (!e.target.value.trim()) { box.classList.remove('show'); if (S.sorot) { S.map.removeLayer(S.sorot); S.sorot = null; S.mapFokus = null; } return; }
-  box.innerHTML = r.length ? r.map(x => `<div class="it" data-kode="${esc(x.kode)}"><b>${esc(x.kode)}</b> <span class="muted">${esc(x.namaGardu !== x.kode ? x.namaGardu + ' · ' : '')}${esc(x.penyulang)}${x.latitude ? '' : ' · tanpa koordinat'}</span></div>`).join('') : '<div class="it muted">Tidak ditemukan</div>';
+  box.innerHTML = r.length ? r.map(x => `<div class="it" data-kode="${esc(x.kode)}"><b>${esc(x.kode)}</b> <span class="muted">${esc(x.namaGardu !== x.kode ? x.namaGardu + ' · ' : '')}${esc(x.jenisAset && x.jenisAset !== 'gardu' ? JENIS_ASET[x.jenisAset] || '' : x.penyulang)}${x.latitude ? '' : ' · tanpa koordinat'}</span></div>`).join('') : '<div class="it muted">Tidak ditemukan</div>';
   box.classList.add('show');
 });
 $('#mapCari').addEventListener('keydown', e => {
@@ -2127,6 +2166,59 @@ function saranHtml(num, compact) {
 /* =====================================================
    JADWAL INSPEKSI
    ===================================================== */
+/* =====================================================
+   JARINGAN JTM: LATERAL & SWITCHING (bukan gardu)
+   Jenis dikenali dari awalan nama (Lat., Sub Lat., LBS, Rec., OMCB). Isi sheet tidak diubah.
+   ===================================================== */
+const JENIS_ASET = { lateral: 'Lateral', sublateral: 'Sub Lateral', lbs: 'LBS', recloser: 'Recloser', omcb: 'OMCB' };
+const KELOMPOK_JAR = { lateral: ['lateral', 'sublateral'], switching: ['lbs', 'recloser', 'omcb'] };
+function jenisAsetKlien(x) {
+  if (x.jenisAset) return x.jenisAset;
+  const t = String(x.kode || '') + '|' + String(x.namaGardu || '');
+  const satu = s => /^sub\s*\.?\s*lat/i.test(s) ? 'sublateral' : /^lat(\.|\s|$)/i.test(s) || /^lateral\b/i.test(s) ? 'lateral' : /^lbs\b/i.test(s) ? 'lbs' : /^rec(\.|\s|loser|$)/i.test(s) ? 'recloser' : /^omcb\b/i.test(s) ? 'omcb' : 'gardu';
+  const a = satu(String(x.kode || '').trim()); return a !== 'gardu' ? a : satu(String(x.namaGardu || '').trim());
+}
+const kelompokJar = j => KELOMPOK_JAR.lateral.includes(j) ? 'lateral' : KELOMPOK_JAR.switching.includes(j) ? 'switching' : '';
+const adaKoord = x => { const la = parseFloat(x.latitude), lo = parseFloat(x.longitude); return isFinite(la) && isFinite(lo) && la && lo; };
+const S_JAR = { lateral: { q: '', j: '', fco: false, kosong: false }, switching: { q: '', j: '', kosong: false } };
+function renderJaringan(kel) {
+  const box = $('#' + kel + 'Body'); if (!box) return;
+  const F = S_JAR[kel], semua = (S.jaringan || []).filter(x => kelompokJar(x.jenisAset) === kel);
+  const q = F.q.toLowerCase().trim();
+  const rows = semua.filter(x => (!F.j || x.jenisAset === F.j) && (!F.fco || x.adaFco) && (!F.kosong || !adaKoord(x)) &&
+    (!q || (x.namaGardu + ' ' + x.kode + ' ' + (x.alamat || '')).toLowerCase().includes(q)))
+    .sort((a, b) => KELOMPOK_JAR[kel].indexOf(a.jenisAset) - KELOMPOK_JAR[kel].indexOf(b.jenisAset) || String(a.namaGardu).localeCompare(String(b.namaGardu), 'id'));
+  const hit = j => semua.filter(x => x.jenisAset === j).length;
+  const tanpa = semua.filter(x => !adaKoord(x)).length;
+  const judul = kel === 'lateral' ? 'Lateral & Sub Lateral' : 'Switching (peralatan hubung)';
+  const ket = kel === 'lateral' ? 'Titik percabangan jaringan 20 kV. Label "Ada FCO" berarti di titik itu ada FCO (biasanya untuk ON-OFF sementara saat HAR / manuver).' : 'Peralatan hubung jaringan 20 kV: LBS, Recloser, OMCB.';
+  box.innerHTML = `
+    <div class="grid kpis">
+      ${KELOMPOK_JAR[kel].map(j => `<button type="button" class="card kpi jar-kpi ${F.j === j ? 'on' : ''}" data-jarj="${j}"><div class="label">${JENIS_ASET[j]}</div><div class="value num">${fmt(hit(j))}</div><div class="foot">titik</div></button>`).join('')}
+      ${kel === 'lateral' ? `<button type="button" class="card kpi jar-kpi ${F.fco ? 'on' : ''}" data-jarfco="1"><div class="label">Ada FCO</div><div class="value num">${fmt(semua.filter(x => x.adaFco).length)}</div><div class="foot">titik</div></button>` : ''}
+      <button type="button" class="card kpi jar-kpi ${F.kosong ? 'on' : ''}" data-jarkosong="1"><div class="label">Koordinat kosong</div><div class="value num">${fmt(tanpa)}</div><div class="foot">perlu dilengkapi</div></button>
+    </div>
+    <div class="card">
+      <h3>${judul}</h3><p class="sub">${ket} Tidak dihitung sebagai gardu.</p>
+      <div class="toolbar" style="margin:0 0 10px">
+        <input type="search" id="${kel}Cari" placeholder="Cari nama atau alamat…" value="${esc(F.q)}">
+        <select id="${kel}Jenis"><option value="">Semua jenis</option>${KELOMPOK_JAR[kel].map(j => `<option value="${j}" ${F.j === j ? 'selected' : ''}>${JENIS_ASET[j]}</option>`).join('')}</select>
+        <span class="muted">${fmt(rows.length)} dari ${fmt(semua.length)} titik</span>
+      </div>
+      <div class="table-wrap"><table class="data jar-tbl"><thead><tr><th>Nama</th><th>Jenis</th><th>Alamat</th><th>Koordinat</th><th></th></tr></thead><tbody>
+      ${rows.map(x => `<tr><td><b>${esc(x.namaGardu || x.kode)}</b>${x.adaFco ? ' <span class="prio prio-P4">Ada FCO</span>' : ''}</td><td>${JENIS_ASET[x.jenisAset] || ''}</td><td>${esc(x.alamat && x.alamat !== '-' ? x.alamat : '')}</td>
+        <td>${adaKoord(x) ? `<a href="https://www.google.com/maps?q=${x.latitude},${x.longitude}" target="_blank" rel="noopener">${fmt(+x.latitude, 5)}, ${fmt(+x.longitude, 5)}</a>` : '<span class="prio prio-P3">Koordinat kosong</span>'}</td>
+        <td>${adaKoord(x) ? `<a class="btn" style="height:30px" href="#/peta/${encodeURIComponent(x.kode)}">Peta</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tidak ada yang cocok.</td></tr>'}
+      </tbody></table></div>
+    </div>`;
+  const cari = $('#' + kel + 'Cari');
+  cari.addEventListener('input', () => { F.q = cari.value; clearTimeout(renderJaringan._t); renderJaringan._t = setTimeout(() => { renderJaringan(kel); const c = $('#' + kel + 'Cari'); c.focus(); c.setSelectionRange(c.value.length, c.value.length); }, 250); });
+  $('#' + kel + 'Jenis').addEventListener('change', e => { F.j = e.target.value; renderJaringan(kel); });
+  box.querySelectorAll('[data-jarj]').forEach(b => b.addEventListener('click', () => { F.j = F.j === b.dataset.jarj ? '' : b.dataset.jarj; renderJaringan(kel); }));
+  box.querySelectorAll('[data-jarfco]').forEach(b => b.addEventListener('click', () => { F.fco = !F.fco; renderJaringan(kel); }));
+  box.querySelectorAll('[data-jarkosong]').forEach(b => b.addEventListener('click', () => { F.kosong = !F.kosong; renderJaringan(kel); }));
+}
+
 function renderJadwal() {
   const months = +$('#jInterval').value, p = $('#jPenyulang').value, f = $('#jFilter').value;
   const now = Date.now(), iv = months * 30.44 * 864e5, soon = 30 * 864e5;
@@ -3041,7 +3133,7 @@ function route() {
   if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
   if (parts[0] === 'input' && PERAN === 'viewer' && !DEMO) { toast('Akses Viewer hanya untuk melihat data. Input inspeksi perlu PIN Petugas atau Admin.'); location.replace(parts[1] ? '#/gardu/' + parts[1] : '#/dashboard'); return; }
   if (parts[0] === 'input' && !DEMO) { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; history.replaceState(null, '', k ? '#/gardu/' + encodeURIComponent(k) : '#/dashboard'); bukaInspeksi(k); return; }
-  const view = ['dashboard', 'peta', 'daftar', 'profil', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
+  const view = ['dashboard', 'peta', 'daftar', 'lateral', 'switching', 'profil', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
   if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {}); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
@@ -3054,6 +3146,7 @@ function route() {
   const whenReady = fn => { if (S.items.length) fn(); else { const t = setInterval(() => { if (S.items.length) { clearInterval(t); fn(); } }, 200); } };
   if (view === 'jadwal') whenReady(renderJadwal);
   if (view === 'profil') whenReady(renderProfil);
+  if (view === 'lateral' || view === 'switching') whenReady(() => renderJaringan(view));
   if (view === 'qr') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; const go2 = () => whenReady(() => renderQR(k)); window.qrcode ? go2() : setTimeout(go2, 600); }
   if (view === 'laporan' && !$('#lapBulan').value) { const d = new Date(); $('#lapBulan').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); loadLaporan(); }
   if (view === 'input') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; if (!FM || norm(FM.kode) !== norm(k) || !k) whenReady(() => showInput(k)); else $('#stickySave').classList.add('show'); }

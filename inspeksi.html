@@ -906,7 +906,9 @@ function applyList(data) {
   if (data.peran) { PERAN = data.peran; ['#linkDashboard', '#linkPengaturan'].forEach(x => $(x).style.display = PERAN === 'admin' ? '' : 'none'); $('#peranInfo').textContent = 'Masuk sebagai ' + (PERAN === 'admin' ? 'Admin' : 'Petugas Inspeksi') + ' · versi ' + VERSI + ' ·'; if (location.hash.startsWith('#/pengaturan')) route(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.items = (data.items || []).map(it => Object.assign({}, it, { namaGardu: it.namaGardu || it.kode, jawaban: it.j ? bukaJawaban(it.j, data.kunci, data.opsiJ) : it.jawaban,
-    lat: it.lat != null ? it.lat : it.latitude, lng: it.lng != null ? it.lng : it.longitude }));
+    lat: it.lat != null ? it.lat : it.latitude, lng: it.lng != null ? it.lng : it.longitude }))
+    // Form khusus gardu: Lateral / Sub Lateral / LBS / Recloser / OMCB tidak diinspeksi
+    .filter(it => (!it.jenisAset || it.jenisAset === 'gardu') && !/^(sub\s*\.?\s*lat|lat(\.|\s|$)|lateral\b|lbs\b|rec(\.|\s|loser|$)|omcb\b)/i.test(String(it.kode || '').trim()));
   S.penyulangDaftar = (data.penyulang && data.penyulang.length ? data.penyulang : [...new Set(S.items.map(x => String(x.penyulang || '').toUpperCase()).filter(x => x && x !== '-'))]).slice().sort();
   S.petugasDaftar = data.petugasDaftar && data.petugasDaftar.length ? data.petugasDaftar : ['Laoli & Lase'];
   S.pengaturanInfo = { diubah: data.pengaturanDiubah || '', oleh: data.pengaturanOleh || '' };
