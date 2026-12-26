@@ -333,6 +333,9 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .jar-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .jar-kpi.on { outline: 2px solid var(--accent); }
 .jar-row { cursor: pointer; }
+.grup-isian { margin-bottom: 12px; }
+.grup-isian .field { margin-bottom: 6px; }
+.tombol-isian { display: flex; gap: 8px; flex-wrap: wrap; }
 .jar-row:hover td { background: var(--surface-2); }
 .peran-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-1); font-weight: 800; letter-spacing: .5px; background: #f5b800; color: #0a2f55; vertical-align: 1px; }
 .peran-chip.viewer { background: rgba(255,255,255,.18); color: #fff; }
@@ -1785,11 +1788,21 @@ function formIdentitas(d, fokusKoordinat) {
     ${kodeAneh ? `<div class="banner show" style="margin:0 0 10px;background:var(--warn-bg, rgba(240,140,0,.12));border-color:var(--warn)"><b>Kode gardu "${esc(d.kode)}" tidak sesuai format</b> (contoh: LH 075). Kemungkinan salah ketik saat mengisi Google Form, sehingga tercatat sebagai gardu tersendiri. Perubahan di sini hanya masuk ke data berkode "${esc(d.kode)}" ini, tidak ke gardu lain. Kode tidak bisa diubah dari aplikasi: perbaiki kolom kode gardu di sheet <b>Form Responses 1</b> pada baris kiriman itu. Jangan mengetik di Rekap Responses bila sel di sana hasil rumus.</div>` : ''}
     <div class="row2"><div class="field"><label>Status gardu</label><select id="edStatus">${STATUS_GARDU_OPSI.map(([v, l]) => `<option value="${v}" ${v === (d.statusGardu || 'AKTIF') ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <small class="muted" style="display:block;margin-top:4px">Status disimpan sebagai catatan Admin, data lama tidak dihapus. Inspeksi berikutnya dengan status lain akan menggantikannya.</small></div></div>
-    <div class="row2">${F.map(([k, l]) => k === 'konstruksi'
+    <div class="row2">${F.filter(([k]) => !['alamat', 'latitude', 'longitude'].includes(k)).map(([k, l]) => k === 'konstruksi'
       ? `<div class="field"><label>${l}</label><select data-ed="konstruksi"><option value="">–</option>${opsiKons.concat(tampil.konstruksi && !opsiKons.includes(tampil.konstruksi) ? [tampil.konstruksi] : []).map(o => `<option ${o === tampil.konstruksi ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`
       : `<div class="field"><label>${l}</label><input data-ed="${k}" value="${esc(tampil[k])}" ${['kapasitas', 'latitude', 'longitude'].includes(k) ? 'inputmode="decimal"' : ''} ${k === 'penyulang' ? 'list="dlPenyEd"' : ''}></div>`).join('')}</div>
     <datalist id="dlPenyEd">${[...new Set(S.items.map(x => x.penyulang).filter(x => x && x !== '-'))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px"><button type="button" class="btn" id="edGps">Pakai lokasi HP saat ini</button><button type="button" class="btn" id="edAlamat">Isi alamat dari titik koordinat</button></div>
+    <div class="grup-isian">
+      <div class="row2">
+        <div class="field"><label>Latitude</label><input data-ed="latitude" value="${esc(tampil.latitude)}" inputmode="decimal"></div>
+        <div class="field"><label>Longitude</label><input data-ed="longitude" value="${esc(tampil.longitude)}" inputmode="decimal"></div>
+      </div>
+      <div class="tombol-isian"><button type="button" class="btn" id="edGps">Pakai lokasi HP / perangkat saat ini</button></div>
+    </div>
+    <div class="grup-isian">
+      <div class="field"><label>Alamat</label><input data-ed="alamat" value="${esc(tampil.alamat)}"></div>
+      <div class="tombol-isian"><button type="button" class="btn" id="edAlamat">Isi alamat dari titik koordinat</button></div>
+    </div>
     <div class="row2">
       <div class="field"><label>Nama Anda *</label><input id="edOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
     </div>
@@ -1813,7 +1826,7 @@ function formIdentitas(d, fokusKoordinat) {
     navigator.geolocation.getCurrentPosition(p => {
       card.querySelector('[data-ed="latitude"]').value = p.coords.latitude.toFixed(7);
       card.querySelector('[data-ed="longitude"]').value = p.coords.longitude.toFixed(7);
-      $('#edGps').textContent = 'Lokasi HP dipakai (±' + Math.round(p.coords.accuracy) + ' m)';
+      $('#edGps').textContent = 'Lokasi perangkat dipakai (±' + Math.round(p.coords.accuracy) + ' m)';
     }, () => { $('#edGps').textContent = 'Gagal ambil lokasi, coba lagi'; }, { enableHighAccuracy: true, timeout: 15000 });
   };
   $('#edSimpan').onclick = async () => {
@@ -2346,15 +2359,22 @@ function formJaringan(kel, x) {
       <div class="field"><label>Nama *</label><input data-jf="nama" value="${esc(v.nama)}" placeholder="${kel === 'lateral' ? 'contoh: Lat. Hiliweto' : 'contoh: LBS Tumori'}"></div>
       <div class="field"><label>Jenis *</label><select data-jf="jenis">${Object.keys(JENIS_ASET).map(j => `<option value="${j}" ${j === v.jenis ? 'selected' : ''}>${JENIS_ASET[j]}</option>`).join('')}</select></div>
       <div class="field"><label>Penyulang asal</label><input data-jf="penyulang" value="${esc(v.penyulang)}" list="dlPenyJar" placeholder="pilih atau ketik"></div>
-      <div class="field"><label>Alamat</label><input data-jf="alamat" value="${esc(v.alamat)}"></div>
-      <div class="field"><label>Latitude</label><input data-jf="latitude" value="${esc(v.latitude)}" inputmode="decimal" placeholder="1.28553"></div>
-      <div class="field"><label>Longitude</label><input data-jf="longitude" value="${esc(v.longitude)}" inputmode="decimal" placeholder="97.61392"></div>
       <div class="field jf-sw"><label>Merk</label><input data-jf="merk" value="${esc(v.merk)}" placeholder="tidak wajib"></div>
       <div class="field jf-sw"><label>Posisi normal</label><select data-jf="posisi"><option value="">– belum diketahui –</option>${Object.keys(POSISI_LABEL).map(p => `<option value="${p}" ${p === v.posisi ? 'selected' : ''}>${POSISI_LABEL[p]}</option>`).join('')}</select></div>
     </div>
+    <div class="grup-isian">
+      <div class="row2">
+        <div class="field"><label>Latitude</label><input data-jf="latitude" value="${esc(v.latitude)}" inputmode="decimal" placeholder="1.28553"></div>
+        <div class="field"><label>Longitude</label><input data-jf="longitude" value="${esc(v.longitude)}" inputmode="decimal" placeholder="97.61392"></div>
+      </div>
+      <div class="tombol-isian"><button type="button" class="btn" id="jfGps">Pakai lokasi HP / perangkat saat ini</button><button type="button" class="btn" id="jfKosong">Kosongkan koordinat</button></div>
+    </div>
+    <div class="grup-isian">
+      <div class="field"><label>Alamat</label><input data-jf="alamat" value="${esc(v.alamat)}"></div>
+      <div class="tombol-isian"><button type="button" class="btn" id="jfAlamat">Isi alamat dari titik koordinat</button></div>
+    </div>
     <div class="field"><label>Keterangan</label><textarea data-jf="keterangan" rows="2">${esc(v.keterangan)}</textarea></div>
     <datalist id="dlPenyJar">${peny.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px"><button type="button" class="btn" id="jfGps">Pakai lokasi HP saat ini</button><button type="button" class="btn" id="jfAlamat">Isi alamat dari titik koordinat</button><button type="button" class="btn" id="jfKosong">Kosongkan koordinat</button></div>
     <div class="row2"><div class="field"><label>Nama Anda *</label><input id="jfOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div></div>
     <div class="errors" id="jfErr"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="jfSimpan">${baru ? 'Tambahkan' : 'Simpan'}</button><button class="btn" id="jfBatal">Batal</button></div>${baru ? '</div>' : ''}`;
@@ -2369,7 +2389,7 @@ function formJaringan(kel, x) {
     const b = $('#jfGps'); b.textContent = 'Mencari lokasi…';
     navigator.geolocation.getCurrentPosition(p => {
       q('latitude').value = p.coords.latitude.toFixed(7); q('longitude').value = p.coords.longitude.toFixed(7);
-      b.textContent = 'Lokasi HP dipakai (±' + Math.round(p.coords.accuracy) + ' m)';
+      b.textContent = 'Lokasi perangkat dipakai (±' + Math.round(p.coords.accuracy) + ' m)';
     }, () => { b.textContent = 'Gagal ambil lokasi, coba lagi'; }, { enableHighAccuracy: true, timeout: 15000 });
   };
   $('#jfAlamat').onclick = async () => {
