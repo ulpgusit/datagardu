@@ -339,6 +339,12 @@ html.perlu-pin body { overflow: hidden; }
 @keyframes goyang { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .login form { width: 100%; max-width: 340px; padding: 24px; }
 .login input { width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; margin: 6px 0 8px; background: var(--surface); text-align: center; font-size: var(--fs-4); }
+.login a.ke-lain { display: block; text-align: center; margin-top: 14px; font-size: var(--fs-3); }
+#loginAlih { text-align: center; }
+#loginAlih h3 { margin: 4px 0 8px; }
+#loginAlih p { margin: 0 0 14px; font-size: var(--fs-3); }
+#loginAlih .btn { width: 100%; justify-content: center; margin-top: 8px; min-height: 42px; }
+.login form.alih > :not(.brand-mark):not(#loginAlih) { display: none; }
 #loginMsg { color: var(--bad-text); font-size: var(--fs-3); text-align: center; min-height: 18px; margin-bottom: 8px; }
 footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: flex; justify-content: space-between; color: var(--text-2); font-size: var(--fs-1); gap: 10px; flex-wrap: wrap; }
 
@@ -606,6 +612,12 @@ html, body { max-width: 100%; overflow-x: clip; }
 .baru-sep { display:flex; align-items:center; gap:8px; margin:14px 0 10px; color:var(--muted); font-size:var(--fs-2); }
 .baru-sep::before, .baru-sep::after { content:''; flex:1; height:1px; background:var(--border); }
 .kode-baru { display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px; margin:6px 0 14px; border:2px dashed var(--brand); border-radius:12px; }
+.py { display:inline-block; padding:1px 8px; border-radius:999px; background:rgba(11,83,148,.12); color:#0a2f55; font-weight:700; font-size:var(--fs-2); white-space:nowrap; }
+[data-theme="dark"] .py { background:rgba(120,175,235,.2); color:#cfe3f8; }
+.tanda { display:inline-block; padding:3px 10px; border-radius:999px; font-size:var(--fs-2); font-weight:700; background:#fff0d9; color:#8a4b00; } .tanda.ok { background:#e5f5e7; color:#006c10; }
+.saran-it { padding:10px 0; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr auto; gap:4px 10px; align-items:center; }
+.saran-it small { color:var(--text-2); display:block; } .saran-it.selesai .kd { text-decoration:line-through; opacity:.7; }
+.saran-aksi { display:flex; gap:6px; } .saran-aksi .btn { height:40px; padding:0 12px; }
 .kode-baru b { font-size:var(--fs-7); letter-spacing:2px; }
 .kode-baru small { color:var(--muted); font-size:var(--fs-2); }
 .topbar .brand { cursor: default; }
@@ -676,7 +688,7 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
 
 <footer>
   <span>#1 Energy Solutions</span>
-  <span><span id="peranInfo"></span> <span id="updatedInfo"></span> <a href="#/pengaturan" id="linkPengaturan" style="display:none">· Pengaturan</a> <a href="index.html?petugas=0" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
+  <span><span id="peranInfo"></span> <span id="updatedInfo"></span> <a href="#/pengaturan" id="linkPengaturan" style="display:none">· Pengaturan</a> <a href="index.html" id="linkDashboard" style="display:none">· Buka dashboard</a></span>
   <span>PLN ULP Gunungsitoli</span>
 </footer>
 
@@ -688,6 +700,8 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
     <input id="loginKey" type="password" placeholder="PIN" inputmode="numeric" autocomplete="current-password">
     <div id="loginMsg"></div>
     <button class="btn primary" type="submit" style="width:100%;justify-content:center">Masuk</button>
+    <a class="ke-lain" href="index.html">Buka Dashboard Data Gardu</a>
+    <div id="loginAlih" role="status" hidden></div>
   </form>
 </div>
 <script>if (document.documentElement.classList.contains('perlu-pin')) setTimeout(function () { var k = document.getElementById('loginKey'); if (k) k.focus(); }, 30);</script>
@@ -705,7 +719,7 @@ const PAKAI_API_FORM = !!CFG.FORM_API_URL;   // false = sementara memakai API da
 const DEMO = false, MODE_P = true;
 let PERAN = null;
 const LIST_KEY = 'inspeksi_daftar_v1';
-const VERSI = '2.12';
+const VERSI = '3.0';
 const S = { items: [], byCode: {}, limits: { overload: 80, underload: 30, unbalanceTinggi: 20 }, detailCache: {}, config: {}, pertanyaan: [] };
 function linkPetugas() { return (CFG.PUBLIC_URL || location.href).replace(/[?#].*$/, '').replace(/(index|inspeksi)\.html$/, '') + 'inspeksi.html'; }
 const STATUS = {
@@ -785,6 +799,47 @@ async function apiPost(action, body) {
   return data;
 }
 
+/* ---------- PIN halaman lain: beri tahu pengguna, lalu alihkan ke halaman yang sesuai ----------
+   Satu baris per level akses yang TIDAK dipakai di halaman ini. api = server yang membuat sesinya, sesi = awalan kunci
+   sesi di halaman tujuan, url = alamat tujuan (kode gardu ikut terbawa). Admin tidak ada di sini karena bisa membuka semuanya. */
+const PIN_DI_SINI = 'PIN Inspeksi';
+const HALAMAN_PIN = {
+  kinerja: { pin: 'PIN Kinerja', nama: 'Kinerja Inspeksi Gardu', api: CFG.API_URL, sesi: 'kn_', url: () => alamatHalaman('kinerja.html') },
+  viewer: { pin: 'PIN Dashboard', nama: 'Dashboard', api: CFG.API_URL, sesi: '', url: kode => alamatHalaman('index.html') + (kode ? '#/gardu/' + kode : '') }
+};
+/* Alamat file lain di folder yang sama dengan halaman ini */
+function alamatHalaman(file) { return (/^https?:/.test(location.href) ? location.href : (CFG.PUBLIC_URL || location.href)).replace(/[?#].*$/, '').replace(/[^/]*$/, '') + file; }
+function kodeDiAlamat() { const m = location.hash.match(/^#\/(?:input|gardu)\/([^/]+)/); return m ? m[1] : params.get('gardu') ? encodeURIComponent(params.get('gardu')) : ''; }
+async function mintaSesi(server, pin) {
+  const res = await fetch(server, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'masuk', pin }) });
+  return res.json();
+}
+let alihTimer = 0;
+function tampilAlih(r) {
+  const h = HALAMAN_PIN[r.peran], frm = $('#loginForm'), box = $('#loginAlih');
+  let sisa = 6;
+  box.innerHTML = `<h3>Ini ${esc(h.pin)}</h3><p>Yang Anda masukkan adalah <b>${esc(h.pin)}</b>, bukan ${esc(PIN_DI_SINI)}. ${esc(h.nama)} akan terbuka otomatis dalam <b id="alihSisa">${sisa}</b> detik.</p>
+    <button class="btn primary" type="button" id="alihBuka">Buka ${esc(h.nama)} sekarang</button><button class="btn" type="button" id="alihBatal">Masukkan ${esc(PIN_DI_SINI)}</button>`;
+  const tutup = () => { clearInterval(alihTimer); box.hidden = true; box.innerHTML = ''; frm.classList.remove('alih'); };
+  const buka = () => {
+    clearInterval(alihTimer);
+    Object.entries({ kodeAkses: r.token, sesiExp: r.exp, sesiPeran: r.peran, aktifTerakhir: Date.now() }).forEach(([k, v]) => localStorage.setItem(h.sesi + k, v));
+    const url = h.url(kodeDiAlamat());
+    $('#alihBuka').disabled = $('#alihBatal').disabled = true; $('#alihBuka').textContent = 'Membuka…';
+    location.replace(url);
+  };
+  frm.classList.add('alih'); box.hidden = false; $('#loginKey').value = '';
+  $('#alihBuka').onclick = buka;
+  $('#alihBatal').onclick = () => { tutup(); $('#loginKey').focus(); };
+  $('#alihBuka').focus();
+  clearInterval(alihTimer);
+  alihTimer = setInterval(() => { if (--sisa <= 0) return buka(); $('#alihSisa').textContent = sisa; }, 1000);
+}
+/* Admin masuk: sesi Viewer/Petugas yang tersisa di halaman lain dibuang, supaya sesi Admin yang terbawa ke sana */
+function sesiAdminBerlakuDiSemua(awalanLain) {
+  if (localStorage.getItem(awalanLain + 'sesiPeran') !== 'admin') ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'].forEach(k => localStorage.removeItem(awalanLain + k));
+}
+
 /* ---------- Layar PIN ---------- */
 let keyWaiters = null;
 function askKey(msg) {
@@ -807,11 +862,13 @@ document.addEventListener('submit', async e => {
     let r;
     if (DEMO) r = { success: true, token: 'demo', exp: Date.now() + 8 * 3600e3, peran: 'admin' };
     else {
-      const res = await fetch(API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'masuk', pin: v }) });
-      r = await res.json();
+      r = await mintaSesi(API, v);
+      const h = HALAMAN_PIN[r.peran];
+      if (h && !r.token) r = await mintaSesi(h.api, v);   // server form tidak membuat sesi untuk PIN halaman lain: minta ke server halaman itu
     }
     if (!r.success) throw new Error(r.message || 'PIN salah.');
-    if (r.peran === 'viewer') throw new Error('PIN Viewer hanya untuk melihat Dashboard. Untuk inspeksi pakai PIN Petugas Inspeksi.');
+    if (HALAMAN_PIN[r.peran]) return tampilAlih(r);
+    if (r.peran === 'admin') sesiAdminBerlakuDiSemua('');
     localStorage.setItem('fi_kodeAkses', r.token); localStorage.setItem('fi_sesiExp', r.exp); localStorage.setItem('fi_sesiPeran', r.peran);
     tandaiAktif();
     berhasil = true;
@@ -823,7 +880,7 @@ document.addEventListener('submit', async e => {
     $('#loginMsg').textContent = /fetch|network|Failed/i.test(err.message) ? 'Tidak tersambung. Periksa sinyal lalu coba lagi.' : err.message;
     frm.classList.add('gagal'); inp.select();
   }
-  finally { btn.disabled = false; inp.readOnly = false; frm.classList.remove('memeriksa'); btn.classList.remove('memeriksa', 'berhasil'); btn.textContent = teks0; if (!berhasil) inp.focus(); }
+  finally { btn.disabled = false; inp.readOnly = false; frm.classList.remove('memeriksa'); btn.classList.remove('memeriksa', 'berhasil'); btn.textContent = teks0; if (!berhasil && !frm.classList.contains('alih')) inp.focus(); }
 });
 
 /* ---------- Sesi: kedaluwarsa & keluar otomatis bila tidak aktif ---------- */
@@ -833,7 +890,7 @@ function hapusSesi() {
   S.detailCache = {};
 }
 /* Halaman versi lama (tertahan di cache browser/GitHub) dengan server versi baru: muat ulang sekali tanpa cache */
-const VERSI_HALAMAN = 3;
+const VERSI_HALAMAN = 4;
 function cekVersiHalaman(v) {
   if (!(v > VERSI_HALAMAN) || sessionStorage.getItem('muatUlangVersi') === String(v)) return;
   sessionStorage.setItem('muatUlangVersi', String(v));
@@ -915,6 +972,8 @@ function applyList(data) {
   S.byCode = {}; S.detailCache = {};
   S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => S.byCode[c] = it));
   S.items.forEach(it => (it.kodeAlias || []).concat([norm(it.kode)]).forEach(c => { const z = normNol(c); if (!S.byCode[z]) S.byCode[z] = it; }));
+  S.saran = (data.saran && data.saran.isi) || [];
+  if (/^#\/(input)?$/.test(location.hash) && $('#saranKartu')) gambarSaran();
   $('#updatedInfo').textContent = data.updated ? 'Data per ' + new Date(data.updated).toLocaleString('id-ID') : '';
 }
 /* Detail untuk form. API form: sudah ada di daftar (tanpa permintaan tambahan). */
@@ -1021,6 +1080,7 @@ async function showInput(kode) {
       <p class="muted" style="font-size:var(--fs-2);margin-top:10px">Tips: scan QR label di gardu untuk langsung membuka form gardu itu.</p>
       <div class="baru-sep"><span>atau</span></div>
       <a class="btn" href="#/baru" id="fTanpaKode" style="width:100%;justify-content:center;min-height:44px;height:auto;padding:8px 12px;text-align:center">Gardu belum punya kode / kode tidak terbaca</a></div>
+      <div id="saranKartu"></div>
       <div class="card no-petugas"><h3>Link untuk petugas lapangan</h3>
         <p class="sub">Petugas hanya melihat form inspeksi, tanpa dashboard. Kirim lewat WhatsApp, lalu petugas bisa memilih "Tambahkan ke layar utama" di browser HP.</p>
         <div class="field"><input id="fLinkP" readonly value="${esc(linkPetugas())}"></div>
@@ -1030,6 +1090,7 @@ async function showInput(kode) {
     $('#fMulai').onclick = () => { const v = $('#fKodeCari').value.trim(); if (!v) return; const it = S.byCode[norm(v)]; go('#/input/' + encodeURIComponent(it ? it.kode : formatKode(v))); };
     $('#fKodeCari').addEventListener('keydown', e => { if (e.key === 'Enter') $('#fMulai').click(); });
     $('#stickySave').classList.remove('show');
+    gambarSaran();
     return;
   }
   body.innerHTML = '<div class="loading"><div class="spinner"></div>Menyiapkan form…</div>';
@@ -1080,7 +1141,8 @@ async function showInput(kode) {
   };
   if (!FM.nt) FM.nt = [null, null, null];
   if (!FM.statusGardu) FM.statusGardu = STATUS_G.some(x => x[0] === d.statusGardu) ? d.statusGardu : 'AKTIF';
-  if (S.baruInfo && norm(S.baruInfo.kode) === norm(d.kode)) { FM.kodeOtomatis = true; FM.kodeTertulis = S.baruInfo.kodeTertulis; S.baruInfo = null; }
+  if (S.baruInfo && norm(S.baruInfo.kode) === norm(d.kode)) { FM.kodeOtomatis = true; FM.kodeTertulis = S.baruInfo.kodeTertulis; FM.kodeTunggu = !!S.baruInfo.kodeTunggu; FM.kodeSetuju = S.baruInfo.kodeSetuju; S.baruInfo = null; }
+  if (S.sldPakai && norm(S.sldPakai.kode) === norm(d.kode)) { FM.namaSld = S.sldPakai.nama; if (!FM.aset.penyulang) FM.aset.penyulang = S.sldPakai.penyulang; S.sldPakai = null; }
   const latL = d.lat != null ? d.lat : d.latitude, lngL = d.lng != null ? d.lng : d.longitude;
   if (!d.baru && typeof latL === 'number' && typeof lngL === 'number' && latL && lngL) {
     FM.koordLama = { lat: latL, lng: lngL };
@@ -1351,7 +1413,9 @@ function renderForm(fromDraft) {
       <div class="muted" style="font-size:var(--fs-2)">WBP otomatis bila jam 18:00–22:00.</div>
       <div class="field" style="margin-top:10px"><label>Status gardu *</label><div class="opts">${STATUS_G.map(([v, l]) => `<button type="button" class="opt ${FM.statusGardu === v ? 'on' : ''}" data-stg="${v}">${l}</button>`).join('')}</div>
         ${STATUS_G_INFO[FM.statusGardu] ? `<small class="muted">${STATUS_G_INFO[FM.statusGardu]}</small>` : ''}</div>
-      ${FM.kodeOtomatis ? `<div class="field"><label>Kode ${esc(d.kode)} di lapangan *</label><div class="opts"><button type="button" class="opt ${FM.kodeTertulis === true ? 'on' : ''}" data-ktulis="1">Sudah ditulis</button><button type="button" class="opt ${FM.kodeTertulis === false ? 'on' : ''}" data-ktulis="0">Belum tertulis</button></div><small class="muted">Kode dibuat otomatis (nomor tertinggi + 1).</small></div>` : ''}
+      ${FM.namaSld ? `<p class="muted" style="font-size:var(--fs-2)">Nama di SLD: <b>${esc(FM.namaSld)}</b></p>` : ''}
+      ${FM.kodeOtomatis && FM.kodeSetuju === false ? `<div class="field"><label>Kode ${esc(d.kode)}</label><span class="tanda">Jangan dicat dulu</span><small class="muted" style="display:block;margin-top:4px">Nomor ini menunggu persetujuan bidang mapping. Admin memberi tahu bila sudah boleh ditulis.</small></div>` : ''}
+      ${FM.kodeOtomatis && FM.kodeSetuju !== false ? `<div class="field"><label>Kode ${esc(d.kode)} di lapangan *</label><div class="opts"><button type="button" class="opt ${FM.kodeTertulis === true ? 'on' : ''}" data-ktulis="1">Sudah ditulis</button><button type="button" class="opt ${FM.kodeTertulis === false ? 'on' : ''}" data-ktulis="0">Belum tertulis</button></div><small class="muted">Nomor ini diberikan aplikasi untuk gardu ini.</small></div>` : ''}
       <div class="gps-box" id="fGpsBox">${gpsHtml()}</div>
       <div class="photo-slots" style="margin-top:12px">${fotoCell('fotoFull', 'Gardu penuh *')}</div>
     </div>
@@ -1653,11 +1717,11 @@ async function simpanForm(tunda) {
       kode: FM.kode, baru: !!FM.baru, waktu: new Date(FM.waktu).toISOString(), petugas: FM.petugas, jurusan: ukurAktif() ? FM.j : [null, null, null], tegangan: ukurAktif() ? FM.v : [null, null, null, null],
       jawaban: Object.fromEntries(pertanyaanTampil().filter(q => FM.jawaban[q.key]).map(q => [q.key, FM.jawaban[q.key]])), catatan: FM.catatan, lat: FM.lat, lng: FM.lng,
       nt: ukurAktif() ? [0, 1, 2].map(i => FM.j[i] ? ntJur(i) : null) : null, gpsManual: FM.koordSumber === 'MANUAL', gpsAkurasi: FM.koordSumber === 'GPS' ? FM.gpsAcc || null : null,
-      koordSumber: FM.koordSumber || '', statusGardu: FM.statusGardu || 'AKTIF', kodeOtomatis: !!FM.kodeOtomatis, kodeTertulis: FM.kodeOtomatis ? FM.kodeTertulis !== false : null,
+      koordSumber: FM.koordSumber || '', statusGardu: FM.statusGardu || 'AKTIF', kodeOtomatis: !!FM.kodeOtomatis, kodeTertulis: FM.kodeOtomatis ? FM.kodeTertulis !== false : null, kodeTunggu: !!FM.kodeTunggu, perangkat: idPerangkat(), namaSld: FM.namaSld || '',
       alamat: FM.aset.alamat, merk: FM.aset.merk, tap: FM.aset.tap, daya: FM.aset.daya, penyulang: FM.aset.penyulang, kepemilikan: FM.aset.kepemilikan, idKirim: FM.idKirim
     }
   };
-  const kodeF = FM.kode, otomatis = !!FM.kodeOtomatis, tertulis = FM.kodeTertulis !== false, stG = FM.statusGardu || 'AKTIF';
+  const kodeF = FM.kode, otomatis = !!FM.kodeOtomatis, tertulis = FM.kodeTertulis !== false, tunggu = !!FM.kodeTunggu, stG = FM.statusGardu || 'AKTIF';
   const selesai = html => { localStorage.removeItem(draftKey(kodeF)); delete S.detailCache[norm(kodeF)]; S.baruOk = null; FM = null; stopGps(); $('#stickySave').classList.remove('show'); $('#inputBody').innerHTML = html; window.scrollTo(0, 0); };
   if (tunda) {
     try { await ANTRI.put(item); }
@@ -1681,7 +1745,8 @@ async function simpanForm(tunda) {
     const h = r.hasil;
     selesai(`<div class="form-wrap"><div class="card" style="text-align:center">
       <div style="font-size:var(--fs-8)">✓</div><h3>Inspeksi ${esc(r.kode)} tersimpan${stG === 'AKTIF' ? ' (' + r.jenis + ')' : ''}</h3>
-      ${otomatis ? `<div class="kode-baru"><small>Kode gardu ${r.kodeBerubah ? '(diganti karena ' + esc(r.kodeBerubah) + ' sudah dipakai petugas lain)' : ''}</small><b>${esc(r.kode)}</b><small>${tertulis ? (r.kodeBerubah ? '<b class="st-over">Perbaiki tulisan di gardu menjadi ' + esc(r.kode) + '</b>' : 'Sudah ditulis di gardu') : 'Belum tertulis di lapangan, dicatat untuk ditulis kemudian'}</small></div>` : ''}
+      ${otomatis ? `<div class="kode-baru"><small>Kode gardu ${r.kodeBerubah ? (tunggu ? '(nomor resmi, menggantikan nomor sementara ' + esc(r.kodeBerubah) + ')' : '(diganti karena ' + esc(r.kodeBerubah) + ' sudah dipakai atau ditolak mapping)') : ''}</small><b>${esc(r.kode)}</b>
+        ${r.kodeDisetujui === false ? '<span class="tanda">Jangan dicat dulu, tunggu persetujuan mapping</span>' : ''}<small>${tertulis ? (r.kodeBerubah ? '<b class="st-over">Perbaiki tulisan di gardu menjadi ' + esc(r.kode) + '</b>' : 'Sudah ditulis di gardu') : r.kodeDisetujui ? 'Boleh dicat. Belum tertulis di lapangan.' : 'Belum tertulis di lapangan, dicatat untuk ditulis kemudian'}</small></div>` : ''}
       <p class="sub">${stG === 'AKTIF' ? `Beban ${fmt(h.kva, 1)} kVA · ${h.persen == null ? '–' : fmt(h.persen, 1) + '%'} · unbalance ${fmt(h.unbalance, 1)}%` : stG === 'BELUM AKTIF' ? 'Status: baru, belum aktif' : stG === 'TIDAK BEROPERASI' ? 'Status: tidak beroperasi (trafo masih ada)' : 'Status: tanpa trafo (ompong)'}</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <a class="btn primary no-petugas" href="#/gardu/${encodeURIComponent(r.kode)}">Lihat gardu</a>
@@ -1741,13 +1806,13 @@ async function prosesAntrian(paksa) {
   if (!list.length) return cekAntrian();
   if (!navigator.onLine && !paksa) return cekAntrian();
   antriJalan = true; cekAntrian();
-  let ok = 0, putus = false;
+  let ok = 0, putus = false; const resmi = [];
   try {
     for (const it of list) {
       const dibuka = FM && FM.idKirim === it.id && location.hash.startsWith('#/input/');
       if (dibuka) continue;                                   // sedang diubah petugas
       if (!paksa && it.tKirim && it.tKirim > Date.now()) continue;   // "kirim nanti": tunggu 10 menit
-      try { const r = await kirimItem(it); catatLokal(it.data, r); await ANTRI.del(it.id); ok++; delete S.detailCache[norm(it.kode)]; }
+      try { const r = await kirimItem(it); catatLokal(it.data, r); await ANTRI.del(it.id); ok++; if (it.data.kodeOtomatis && (it.data.kodeTunggu || r.kodeBerubah)) resmi.push([it.kode, r]); delete S.detailCache[norm(it.kode)]; }
       catch (e) {
         if (e.jaringan) { putus = true; break; }
         it.gagal = e.message; await ANTRI.put(it);
@@ -1756,6 +1821,7 @@ async function prosesAntrian(paksa) {
   } finally { antriJalan = false; }
   if (ok) toast(ok + ' inspeksi tertunda berhasil dikirim');
   else if (paksa) toast(putus ? 'Masih belum ada sinyal. Data aman di HP, dikirim otomatis nanti.' : 'Belum terkirim, lihat keterangan.');
+  if (resmi.length) tanya('Nomor resmi gardu', resmi.map(([k, r]) => `<p>Nomor sementara ${esc(k)} menjadi <b>${esc(r.kode)}</b>. ${r.kodeDisetujui ? 'Boleh dicat.' : 'Jangan dicat dulu, tunggu persetujuan mapping.'}</p>`).join(''), 'Mengerti', { bahaya: false, batal: 'Tutup' });
   cekAntrian();
 }
 async function cekAntrian() {
@@ -1807,16 +1873,17 @@ function catatLokal(data, r) {
     if (data.statusGardu) it.statusGardu = data.statusGardu;
     if (data.lat != null && data.lng != null) { it.lat = data.lat; it.lng = data.lng; }
     ['alamat', 'merk', 'penyulang'].forEach(f => { if (data[f]) it[f] = data[f]; }); if (readNum(data.daya)) it.kapasitasKva = readNum(data.daya);
-    if (r && r.kodeBerubah) toast('Kode ' + r.kodeBerubah + ' sudah dipakai. Gardu didaftarkan sebagai ' + r.kode + '.');
+    if (r && r.kodeBerubah) toast((data.kodeTunggu ? 'Nomor resmi: ' : 'Kode ' + r.kodeBerubah + ' tidak bisa dipakai, diganti ') + r.kode + (r.kodeDisetujui ? '. Boleh dicat.' : '. Jangan dicat dulu.'));
+    (S.saran || []).forEach(x => { if (norm(x.kode) === k || normNol(x.kode) === normNol(k) || (data.namaSld && x.nama === data.namaSld)) x.selesai = true; });
     delete S.detailCache[k];
   } catch (e) {}
 }
 
 /* =====================================================
-   GARDU TANPA KODE: kode otomatis = nomor tertinggi per awalan + 1
-   (HG 123, 124, 125, 129 -> HG 130). Server memeriksa lagi saat simpan,
-   bila sudah dipakai petugas lain diberi nomor berikutnya.
+   GARDU TANPA KODE: nomor diminta ke server, diambil dari nomor yang sudah disetujui mapping dan dikunci untuk HP ini.
+   Stok habis atau HP offline: nomor belum boleh dicat. saranKode() hanya nomor sementara saat offline / server lama.
    ===================================================== */
+function idPerangkat() { let v = localStorage.getItem('fi_perangkat'); if (!v) localStorage.setItem('fi_perangkat', v = 'hp' + Math.random().toString(36).slice(2, 12)); return v; }
 function awalanKode(k) { const m = norm(k).match(/^([A-Z]+)\d+$/); return m ? m[1] : ''; }
 function daftarAwalan() {
   const n = {};
@@ -1835,36 +1902,81 @@ function jarakM(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = (d - b) 
 async function showBaru() {
   const body = $('#inputBody');
   let antri = []; try { antri = (await ANTRI.all()).map(x => x.data && x.data.kode).filter(Boolean); } catch (e) {}
-  const aw = daftarAwalan();
-  const B = S.baruDraft = S.baruDraft || { awalan: (aw[0] || {}).a || 'GS', tertulis: null, terdekat: '' };
+  const aw = daftarAwalan(), sld = S.sldAktif || null;
+  const B = S.baruDraft = S.baruDraft || { awalan: sld && aw.some(x => x.a === sld.nama.slice(0, 2)) ? sld.nama.slice(0, 2) : (aw[0] || {}).a || 'GS', tertulis: null, dekat: null, dariSld: !!sld };
   const gambar = () => {
-    const sk = saranKode(B.awalan, antri);
-    B.kode = sk.kode;
+    const D = B.dekat, N = B.nomor && B.nomor.awalan === B.awalan ? B.nomor : null;
     body.innerHTML = `<div class="form-wrap"><div class="card"><h3>Daftarkan gardu tanpa kode</h3>
-      <p class="sub">Untuk gardu yang di lapangan belum ada nomornya, atau nomornya tidak terbaca. Aplikasi memberi nomor baru setelah nomor tertinggi yang sudah ada (bukan mengisi nomor yang terlewat).</p>
-      <div class="field"><label>Awalan kode</label><select id="bAwalan">${aw.map(x => `<option value="${x.a}" ${x.a === B.awalan ? 'selected' : ''}>${x.a}${x.a === B.terdekat ? ' · terdekat dari lokasi Anda' : ''} (${x.n} gardu)</option>`).join('')}</select>
-        <small class="muted" id="bInfoLok">${B.terdekat ? 'Awalan dipilih dari gardu terdekat.' : 'Mencari gardu terdekat dari lokasi HP…'}</small></div>
-      <div class="kode-baru"><small>Kode baru</small><b id="bKode">${esc(sk.kode)}</b><small>${sk.tertinggi ? 'Nomor tertinggi saat ini: ' + esc(sk.tertinggi) : 'Belum ada gardu dengan awalan ini'}</small></div>
-      <div class="q" style="border:0;padding:0"><div class="ql"><span>Apakah kode ini sudah ditulis di gardu? *</span></div>
+      <p class="sub">${sld ? 'Untuk <b>' + esc(sld.nama) + '</b> ' + chipPy(sld.penyulang) + '.' : 'Untuk gardu yang di lapangan belum ada nomornya, atau nomornya tidak terbaca.'} Nomor diambil dari daftar yang sudah dicek bidang mapping.</p>
+      ${D && D.d <= 30 && !N ? `<div class="banner show" style="margin:0 0 12px;background:rgba(240,140,0,.12);border-color:var(--warn)">Gardu <b>${esc(D.k)}</b> (${esc(D.py)}) hanya berjarak ±${fmt(D.d)} m dari Anda. Pastikan ini bukan gardu yang sama. <a class="btn" style="margin-top:8px" href="#/input/${encodeURIComponent(D.k)}">Inspeksi ${esc(D.k)}</a></div>` : ''}
+      <div class="field"><label>Awalan kode</label><select id="bAwalan">${aw.map(x => `<option value="${x.a}" ${x.a === B.awalan ? 'selected' : ''}>${x.a}${D && x.a === D.a ? ' · terdekat dari lokasi Anda' : ''} (${x.n} gardu)</option>`).join('')}</select>
+        <small class="muted" id="bInfoLok">${D ? 'Gardu terdekat: ' + esc(D.k) + ' (' + esc(D.py) + '), ±' + fmt(D.d) + ' m.' : esc(B.lokInfo || 'Mencari gardu terdekat dari lokasi HP…')}</small></div>
+      ${!N ? `<button class="btn primary" id="bMinta" style="width:100%;justify-content:center;height:44px">Minta nomor ${esc(B.awalan)}</button>` : `
+      <div class="kode-baru"><small>${N.tunggu ? 'Nomor sementara' : 'Kode untuk gardu ini'}</small><b id="bKode">${esc(N.kode)}</b>
+        <span class="tanda ${N.disetujui ? 'ok' : ''}">${N.disetujui ? '✓ Boleh langsung dicat' : 'Jangan dicat dulu'}</span>
+        <small style="text-align:center">${N.disetujui ? 'Nomor ini sudah dikunci untuk Anda.' : N.tunggu ? 'HP sedang offline. Nomor resmi diberikan saat inspeksi terkirim dan bisa berbeda dari nomor ini.' : 'Nomor ini belum disetujui bidang mapping. Tetap isi inspeksinya, nomor ditulis setelah Admin memberi tahu.'}</small></div>
+      ${N.disetujui ? `<div class="q" style="border:0;padding:0"><div class="ql"><span>Apakah kode ini sudah ditulis di gardu? *</span></div>
         <div class="opts"><button type="button" class="opt ${B.tertulis === true ? 'on' : ''}" data-btulis="1">Sudah saya tulis</button><button type="button" class="opt ${B.tertulis === false ? 'on' : ''}" data-btulis="0">Belum bisa ditulis (tidak bawa alat)</button></div>
-        <small class="muted">Bila belum ditulis, gardu tetap terdaftar dan dicatat "kode belum tertulis" supaya bisa ditulis pada kunjungan berikutnya.</small></div>
-      <button class="btn primary" id="bLanjut" style="width:100%;justify-content:center;height:44px;margin-top:12px">Lanjut isi inspeksi ${esc(sk.kode)}</button>
-      <p class="muted" style="font-size:var(--fs-2);margin-top:8px">Bila nomor ini keburu dipakai petugas lain, server otomatis memberi nomor berikutnya dan menampilkannya setelah simpan.</p>
-      <a class="btn" href="#/input" style="margin-top:4px">Kembali</a></div></div>`;
-    $('#bAwalan').onchange = e => { B.awalan = e.target.value; gambar(); };
+        <small class="muted">Bila belum ditulis, gardu tetap terdaftar dan dicatat "kode belum tertulis" supaya bisa ditulis pada kunjungan berikutnya.</small></div>` : ''}
+      <button class="btn primary" id="bLanjut" style="width:100%;justify-content:center;height:44px;margin-top:12px">Lanjut isi inspeksi</button>`}
+      <a class="btn" href="#/input" style="margin-top:12px">Kembali</a></div></div>`;
+    $('#bAwalan').onchange = e => { B.awalan = e.target.value; B.pilih = true; B.tertulis = null; gambar(); };
+    if ($('#bMinta')) $('#bMinta').onclick = async e => {
+      const b = e.target, a = B.awalan; b.disabled = true; b.textContent = 'Meminta nomor…';
+      const lokal = tunggu => { B.nomor = { awalan: a, kode: saranKode(a, antri).kode, disetujui: false, tunggu }; };
+      try { const r = await apiPost('pesanKode', { awalan: a, petugas: localStorage.getItem('petugas') || '', perangkat: idPerangkat() }); B.nomor = { awalan: a, kode: r.kode, disetujui: !!r.disetujui, tunggu: false }; }
+      catch (err) { if (err.jaringan || /Action tidak dikenal|Mode contoh/i.test(err.message)) lokal(true); else { toast(err.message); b.disabled = false; b.textContent = 'Minta nomor ' + a; return; } }
+      if (location.hash.startsWith('#/baru')) gambar();
+    };
     body.querySelectorAll('[data-btulis]').forEach(b => b.onclick = () => { B.tertulis = b.dataset.btulis === '1'; gambar(); });
-    $('#bLanjut').onclick = () => {
-      if (B.tertulis == null) return toast('Pilih dulu: kode sudah ditulis atau belum');
-      S.baruOk = norm(B.kode); S.baruInfo = { kode: B.kode, kodeOtomatis: true, kodeTertulis: B.tertulis };
-      S.baruDraft = null; go('#/input/' + encodeURIComponent(B.kode));
+    if ($('#bLanjut')) $('#bLanjut').onclick = () => {
+      if (N.disetujui && B.tertulis == null) return toast('Pilih dulu: kode sudah ditulis atau belum');
+      S.baruOk = norm(N.kode); S.baruInfo = { kode: N.kode, kodeOtomatis: true, kodeTertulis: N.disetujui ? B.tertulis : false, kodeTunggu: N.tunggu, kodeSetuju: N.disetujui };
+      if (sld) S.sldPakai = { kode: N.kode, nama: sld.nama, penyulang: sld.penyulang };
+      S.baruDraft = S.sldAktif = null; go('#/input/' + encodeURIComponent(N.kode));
     };
   };
   gambar();
-  if (!B.terdekat && navigator.geolocation) navigator.geolocation.getCurrentPosition(p => {
+  if (!B.dekat && navigator.geolocation) navigator.geolocation.getCurrentPosition(p => {
     let best = null;
-    S.items.forEach(it => { if (it.lat == null || !awalanKode(it.kode)) return; const dd = jarakM(p.coords.latitude, p.coords.longitude, it.lat, it.lng); if (!best || dd < best.d) best = { d: dd, a: awalanKode(it.kode), k: it.kode }; });
-    if (best && location.hash.startsWith('#/baru')) { B.terdekat = best.a; if (B.tertulis == null) B.awalan = best.a; gambar(); const i = $('#bInfoLok'); if (i) i.textContent = 'Gardu terdekat: ' + best.k + ' (±' + fmt(best.d) + ' m).'; }
-  }, () => { const i = $('#bInfoLok'); if (i) i.textContent = 'Lokasi HP tidak tersedia, pilih awalan secara manual.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    S.items.forEach(it => { if (it.lat == null || !awalanKode(it.kode)) return; const dd = jarakM(p.coords.latitude, p.coords.longitude, it.lat, it.lng); if (!best || dd < best.d) best = { d: dd, a: awalanKode(it.kode), k: it.kode, py: it.penyulang || '-' }; });
+    if (best && location.hash.startsWith('#/baru') && S.baruDraft === B) { B.dekat = best; if (!B.nomor && !B.pilih && !sld) B.awalan = best.a; gambar(); }
+  }, () => { B.lokInfo = 'Lokasi HP tidak tersedia, pilih awalan secara manual.'; const i = $('#bInfoLok'); if (i) i.textContent = B.lokInfo; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+
+/* =====================================================
+   SARAN INSPEKSI MINGGU INI (dibuat server Dashboard tiap Senin) dan gardu SLD yang belum pernah diinspeksi
+   ===================================================== */
+function chipPy(p) { return p && p !== '-' ? `<span class="py">${esc(p)}</span>` : '<span class="py">penyulang belum tercatat</span>'; }
+const ruteMaps = x => `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}`;
+function gambarSaran() {
+  const w = $('#saranKartu'); if (!w) return;
+  const A = S.saran || []; if (!A.length) { w.innerHTML = ''; return; }
+  const no = [...new Set(A.map(x => x.kelompok))], isi = k => A.filter(x => x.kelompok === k), JN = { 'tanpa koordinat': 'Belum ada koordinat, ambil titik lokasinya saat inspeksi', 'belum pernah': 'Belum pernah diinspeksi' };
+  if (!no.includes(S.saranKel)) S.saranKel = no.find(k => isi(k).some(x => !x.selesai)) || no[0];
+  const K = isi(S.saranKel);
+  w.innerHTML = `<div class="card"><h3>Saran inspeksi minggu ini</h3><p class="sub"><b>${A.filter(x => x.selesai).length} dari ${A.length}</b> selesai. Hanya saran, gardu lain tetap boleh dan tetap dihitung.</p>
+    <div class="opts" style="margin-bottom:10px">${no.map(k => { const a = isi(k), py = [...new Set(a.map(x => x.penyulang))]; return `<button type="button" class="opt ${k === S.saranKel ? 'on' : ''}" data-skel="${k}">${k} · ${py.length === 1 && py[0] !== '-' ? esc(py[0]) : 'campuran'}${a[0].jenis === 'belum pernah' ? ', belum pernah' : a[0].jenis === 'tanpa koordinat' ? ', tanpa titik' : ''} (${a.filter(x => x.selesai).length}/${a.length})</button>`; }).join('')}</div>
+    ${JN[K[0].jenis] ? `<p class="muted" style="margin:0 0 6px">${JN[K[0].jenis]}</p>` : ''}
+    ${K.map(x => { const i = A.indexOf(x); return `<div class="saran-it ${x.selesai ? 'selesai' : ''}"><div><b class="kd">${esc(x.nama || x.kode)}</b> ${chipPy(x.penyulang)}<small>${esc(x.alasan)}</small>${x.petunjuk ? `<small>${esc(x.petunjuk)}</small>` : ''}</div>
+      <div class="saran-aksi">${x.selesai ? '<span class="tanda ok">✓ Selesai</span>' : (x.lat ? `<a class="btn" target="_blank" rel="noopener" href="${ruteMaps(x)}">Rute</a>` : '') + `<button type="button" class="btn primary" data-smulai="${i}">Mulai</button>`}</div></div>`; }).join('')}</div>`;
+  w.querySelectorAll('[data-skel]').forEach(b => b.onclick = () => { S.saranKel = +b.dataset.skel; gambarSaran(); });
+  w.querySelectorAll('[data-smulai]').forEach(b => b.onclick = () => { const x = A[+b.dataset.smulai]; go(x.jenis === 'belum pernah' ? '#/sld/' + encodeURIComponent(x.nama || x.kode) : '#/input/' + encodeURIComponent(x.kode)); });
+}
+/* Gardu dari daftar SLD yang belum pernah diinspeksi: tanyakan dulu nomor yang tertulis di lapangan */
+function showSld(nama) {
+  const x = (S.saran || []).find(s => (s.nama || s.kode) === nama); if (!x) return go('#/input');
+  const body = $('#inputBody'), mulai = kode => { S.sldPakai = { kode, nama, penyulang: x.penyulang }; S.baruOk = norm(kode); go('#/input/' + encodeURIComponent(kode)); };
+  body.innerHTML = `<div class="form-wrap"><div class="card"><h3>${esc(nama)} ${chipPy(x.penyulang)}</h3><p class="sub">Ada di SLD, belum pernah diinspeksi.${x.petunjuk ? '<br>' + esc(x.petunjuk) + '.' : ''}</p>
+    ${x.lat ? `<a class="btn" target="_blank" rel="noopener" href="${ruteMaps(x)}" style="margin-bottom:14px">Rute ke perkiraan lokasi</a>` : ''}
+    <p style="margin:0 0 8px"><b>Nomor apa yang tertulis di gardu?</b></p>
+    ${x.kode ? `<button class="btn primary" id="sSama" style="width:100%;justify-content:center;height:44px">Sama, ${esc(x.kode)}</button>` : ''}
+    <div class="field" style="margin-top:12px"><label>Nomor lain yang tertulis</label><div style="display:flex;gap:8px"><input id="sLain" placeholder="Contoh: HG 312" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"><button class="btn" id="sLainOk" style="height:44px">Pakai</button></div></div>
+    <button class="btn" id="sTanpa" style="width:100%;justify-content:center;height:44px;margin-top:12px">Belum ada nomor / tidak terbaca</button>
+    <a class="btn" href="#/input" style="margin-top:12px">Kembali</a></div></div>`;
+  if ($('#sSama')) $('#sSama').onclick = () => mulai(x.kode);
+  $('#sLainOk').onclick = () => { const v = formatKode($('#sLain').value.trim()); if (!/^[A-Z]{2} \d{1,4}$/.test(v)) return toast('Nomor belum benar. Contoh: HG 312'); const it = S.byCode[norm(v)] || S.byCode[normNol(v)]; mulai(it ? it.kode : v); };
+  $('#sTanpa').onclick = () => { S.sldAktif = { nama, penyulang: x.penyulang }; S.baruDraft = null; go('#/baru'); };
 }
 
 /* =====================================================
@@ -1984,14 +2096,14 @@ document.addEventListener('toggle', e => { if (PG && e.target.dataset && e.targe
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   const whenReady = fn => { if (S.items.length) fn(); else { const t = setInterval(() => { if (S.items.length) { clearInterval(t); fn(); } }, 200); } };
-  if (parts[0] === 'baru' || parts[0] === 'pengaturan') {
+  if (parts[0] === 'baru' || parts[0] === 'pengaturan' || parts[0] === 'sld') {
     $('#stickySave').classList.remove('show'); stopGps(); window.scrollTo(0, 0);
-    return whenReady(parts[0] === 'baru' ? showBaru : showPengaturan);
+    return whenReady(parts[0] === 'baru' ? showBaru : parts[0] === 'sld' ? () => showSld(decodeURIComponent(parts[1] || '')) : showPengaturan);
   }
   if (parts[0] !== 'input') { location.replace('#/input' + ((parts[0] === 'gardu' || parts[0] === 'peta') && parts[1] ? '/' + parts[1] : '')); return; }
   const k = parts[1] ? decodeURIComponent(parts[1]) : '';
   if (!k) {
-    $('#stickySave').classList.remove('show'); stopGps();
+    $('#stickySave').classList.remove('show'); stopGps(); S.sldAktif = S.baruDraft = null;
     if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {});
   }
   document.title = 'Inspeksi Gardu · PLN ULP Gunung Sitoli';

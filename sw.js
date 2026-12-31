@@ -2,8 +2,8 @@
    Halaman selalu diambil dari internet dulu (versi terbaru, tidak memakai salinan lama di cache browser),
    cadangan dari HP bila offline. Dashboard dan Inspeksi disimpan terpisah.
    Permintaan ke Apps Script / Drive / peta tidak disentuh. */
-const CACHE = 'datagardu-v2';
-const INTI = ['./', './index.html', './inspeksi.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'datagardu-v3';
+const INTI = ['./', './index.html', './inspeksi.html', './kinerja.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(INTI).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

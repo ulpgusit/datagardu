@@ -342,6 +342,18 @@ table.phase tr.total td { font-weight: 700; background: var(--surface-2); }
 .peran-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-1); font-weight: 800; letter-spacing: .5px; background: #f5b800; color: #0a2f55; vertical-align: 1px; }
 .peran-chip.viewer { background: rgba(255,255,255,.18); color: #fff; }
 body[data-peran="viewer"] .bisa-ubah { display: none !important; }
+body:not([data-peran="admin"]) .hanya-admin { display: none !important; }
+/* Saran inspeksi, Kode & Mapping, target */
+.lajur { position: relative; height: 14px; background: var(--grid, rgba(128,128,128,.18)); border-radius: 4px; margin: 26px 0 6px; } .lajur i { display: block; height: 100%; background: var(--brand-2); border-radius: 4px; }
+.lajur b { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); } .lajur b span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--fs-2); font-weight: 500; }
+.saran-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); align-items: start; }
+.saran-it { padding: 9px 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+.saran-it small { color: var(--text-2); display: block; } .saran-it.selesai .kd { text-decoration: line-through; opacity: .7; }
+.py { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(11,83,148,.12); color: var(--brand); font-weight: 700; font-size: var(--fs-2); white-space: nowrap; }
+[data-theme="dark"] .py { background: rgba(120,175,235,.2); color: #b9d8f7; }
+.tanda { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-2); font-weight: 600; white-space: nowrap; background: rgba(128,128,128,.16); } .tanda.ok { background: #e5f5e7; color: #006c10; } .tanda.tunggu { background: #fff0d9; color: #8a4b00; }
+.modal input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0 4px 0 0; padding: 0; vertical-align: -3px; }
+.btn.kecil { height: 30px; min-height: 0; padding: 0 10px; font-size: var(--fs-2); }
 .ganti-foto { position: absolute; right: 8px; bottom: 8px; height: 32px; font-size: var(--fs-2); background: rgba(10,47,85,.85); color: #fff; border: 0; }
 .ganti-panel { margin-top: 8px; }
 .ganti-panel img { max-width: 100%; max-height: 220px; border-radius: 8px; display: block; margin-bottom: 8px; }
@@ -359,6 +371,12 @@ html.perlu-pin body { overflow: hidden; }
 @keyframes goyang { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .login form { width: 100%; max-width: 340px; padding: 24px; }
 .login input { width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; margin: 6px 0 8px; background: var(--surface); text-align: center; font-size: var(--fs-4); }
+.login a.ke-lain { display: block; text-align: center; margin-top: 14px; font-size: var(--fs-3); }
+#loginAlih { text-align: center; }
+#loginAlih h3 { margin: 4px 0 8px; }
+#loginAlih p { margin: 0 0 14px; font-size: var(--fs-3); }
+#loginAlih .btn { width: 100%; justify-content: center; margin-top: 8px; min-height: 42px; }
+.login form.alih > :not(.brand-mark):not(#loginAlih) { display: none; }
 #loginMsg { color: var(--bad-text); font-size: var(--fs-3); text-align: center; min-height: 18px; margin-bottom: 8px; }
 footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: flex; justify-content: space-between; color: var(--text-2); font-size: var(--fs-1); gap: 10px; flex-wrap: wrap; }
 
@@ -395,7 +413,6 @@ footer { max-width: 1280px; margin: 10px auto 30px; padding: 0 16px; display: fl
 .head-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0; }
 .head-status > .lbl { font-size: var(--fs-1); color: var(--text-2); text-transform: uppercase; letter-spacing: .5px; }
 .head-status .prio-cell { flex-direction: row; align-items: center; gap: 6px; }
-.mode-petugas .tabs, .mode-petugas .top-cta, .mode-petugas .no-petugas, .mode-petugas #btnRefresh { display: none !important; }
 .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .prof-top { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -642,6 +659,12 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
   if (!(/^t2\./.test(q('kodeAkses') || '') && n0 < (+q('sesiExp') || 0)) && q('fi_sesiPeran') === 'admin' && /^t2\./.test(q('fi_kodeAkses') || '') && n0 < (+q('fi_sesiExp') || 0) && n0 - (+q('fi_aktifTerakhir') || 0) < 30 * 6e4)
     ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'].forEach(function (k) { L.setItem(k, q('fi_' + k)); });
 } catch (x) {} })();
+(function () { try { var L = localStorage, q = function (k) { return L.getItem(k); };
+  /* Tanda "HP petugas" dari versi lama membuat Dashboard selalu berpindah sendiri ke Form Inspeksi: tidak dipakai lagi */
+  L.removeItem('modePetugas');
+  /* Sesi Petugas bukan untuk Dashboard: pindahkan ke tempatnya (Form Inspeksi) */
+  if (q('sesiPeran') === 'petugas') ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'].forEach(function (k) { if (q('fi_sesiPeran') !== 'admin' && q(k)) L.setItem('fi_' + k, q(k)); L.removeItem(k); });
+} catch (x) {} })();
 (function () { try { var p = '', t = localStorage.getItem(p + 'kodeAkses'), e = +localStorage.getItem(p + 'sesiExp') || 0, a = +localStorage.getItem(p + 'aktifTerakhir') || 0, i = ({ admin: 30, viewer: 60, petugas: 60 }[localStorage.getItem(p + 'sesiPeran')] || 30) * 6e4, n = Date.now();
   if (localStorage.getItem(p + 'tanpaPin') !== '1' && !(t && /^t2\./.test(t) && n < e && n - a < i)) document.documentElement.classList.add('perlu-pin'); } catch (x) {} })();</script>
 </head>
@@ -684,7 +707,9 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
     <a href="#/lateral" data-view="lateral">Lateral</a>
     <a href="#/switching" data-view="switching">Switching</a>
     <a href="#/profil" data-view="profil">Profil Aset</a>
-    <a href="#/jadwal" data-view="jadwal">Jadwal</a>
+    <a href="#/jadwal" data-view="jadwal">Jadwal &amp; Saran</a>
+    <a href="kinerja.html" title="Target dan capaian inspeksi">Kinerja</a>
+    <a href="#/kode" data-view="kode" class="hanya-admin">Kode &amp; Mapping</a>
     <a href="#/laporan" data-view="laporan">Laporan</a>
     <a href="#/qr" data-view="qr">QR Label</a>
     <a href="#/gardu" data-view="gardu">Detail Gardu</a>
@@ -794,8 +819,12 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
       </select>
       <button class="btn" type="button" onclick="printView('jadwal')">Cetak</button>
     </div>
+    <div id="saranBody" class="no-print"></div>
     <div id="jadwalBody"></div>
   </section>
+
+  <!-- ================= KODE & MAPPING (Admin) ================= -->
+  <section class="view" id="view-kode"><div id="kodeBody"></div></section>
 
   <!-- ================= LAPORAN ================= -->
   <section class="view" id="view-laporan">
@@ -832,7 +861,7 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
 
 <footer>
   <span>#1 Energy Solutions</span>
-  <span><span id="updatedInfo"></span> <a href="#" id="linkDashboard" onclick="keluarModePetugas();return false" style="display:none">· Buka dashboard</a></span>
+  <span><span id="updatedInfo"></span></span>
   <span>PLN ULP Gunungsitoli</span>
 </footer>
 
@@ -844,6 +873,8 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
     <input id="loginKey" type="password" placeholder="PIN" inputmode="numeric" autocomplete="current-password">
     <div id="loginMsg"></div>
     <button class="btn primary" type="submit" style="width:100%;justify-content:center">Masuk</button>
+    <a class="ke-lain" href="inspeksi.html">Petugas? Buka Form Inspeksi</a>
+    <div id="loginAlih" role="status" hidden></div>
   </form>
 </div>
 <script>if (document.documentElement.classList.contains('perlu-pin')) setTimeout(function () { var k = document.getElementById('loginKey'); if (k) k.focus(); }, 30);</script>
@@ -860,15 +891,18 @@ a.top-cta, a.top-cta:hover { text-decoration: none; }
    ===================================================== */
 const CFG = window.APP_CONFIG;
 const params = new URLSearchParams(location.search);
-/* Mode petugas: hanya form inspeksi. Link: ...?petugas=1 (tersimpan di HP) atau login dengan PIN_PETUGAS */
-if (params.has('petugas')) localStorage.setItem('modePetugas', params.get('petugas') === '0' ? '0' : '1');
-let MODE_P = localStorage.getItem('modePetugas') === '1';
 /* Petugas memakai halaman form tersendiri (inspeksi.html) yang jauh lebih ringan */
 /* Halaman Inspeksi Gardu (inspeksi.html) adalah satu-satunya form inspeksi. Dibuka dari alamat yang sama dengan dashboard
    supaya antrean kirim, draf, dan sesi Admin/Petugas terbawa (penyimpanan HP sama). */
 function linkInspeksi() { return (/^https?:/.test(location.href) ? location.href : (CFG.PUBLIC_URL || location.href)).replace(/[?#].*$/, '').replace(/index\.html$/, '') + 'inspeksi.html'; }
 function bukaInspeksi(kode, extra) { location.href = linkInspeksi() + (extra || '') + (kode ? '#/input/' + encodeURIComponent(kode) : '#/input'); }
-if (MODE_P) location.replace(linkInspeksi() + (/^#\/(input|gardu)\/./.test(location.hash) ? '#/input/' + location.hash.split('/')[2] : ''));
+/* Dashboard TIDAK pernah berpindah sendiri ke Form Inspeksi, kecuali: link lama petugas (?petugas=1), atau QR gardu
+   yang dibuka di HP petugas yang sedang masuk di Form Inspeksi (dan tidak sedang masuk di Dashboard). */
+(function () {
+  const L = localStorage, kode = (location.hash.match(/^#\/(?:input|gardu)\/([^/]+)/) || [])[1] || (params.get('gardu') ? encodeURIComponent(params.get('gardu')) : '');
+  const petugasMasuk = L.getItem('fi_sesiPeran') === 'petugas' && Date.now() < (+L.getItem('fi_sesiExp') || 0) && Date.now() - (+L.getItem('fi_aktifTerakhir') || 0) < ((CFG.IDLE_MENIT || {}).petugas || 60) * 60000;
+  if (params.get('petugas') === '1' || (kode && petugasMasuk && document.documentElement.classList.contains('perlu-pin'))) location.replace(linkInspeksi() + (kode ? '#/input/' + kode : ''));
+})();
 let PERAN = localStorage.getItem('sesiPeran') || null;
 const NAMA_PERAN = { admin: 'Admin', viewer: 'Viewer', petugas: 'Petugas Inspeksi' };
 function tampilPeran() {
@@ -880,11 +914,7 @@ function tampilPeran() {
 }
 function applyMode() {
   tampilPeran();
-  document.body.classList.toggle('mode-petugas', MODE_P);
-  const h = document.querySelector('.brand h1'); if (h) h.textContent = MODE_P ? 'INSPEKSI GARDU' : 'DATA GARDU';
-  const d = document.getElementById('linkDashboard'); if (d) d.style.display = MODE_P && PERAN !== 'petugas' ? '' : 'none';
 }
-function keluarModePetugas() { localStorage.setItem('modePetugas', '0'); MODE_P = false; applyMode(); go('#/dashboard'); }
 function linkPetugas() { return linkInspeksi(); }
 const DEMO = !CFG.API_URL || params.get('demo') === '1';
 
@@ -1008,6 +1038,47 @@ async function apiPost(action, body) {
   return data;
 }
 
+/* ---------- PIN halaman lain: beri tahu pengguna, lalu alihkan ke halaman yang sesuai ----------
+   Satu baris per level akses yang TIDAK dipakai di halaman ini. api = server yang membuat sesinya, sesi = awalan kunci
+   sesi di halaman tujuan, url = alamat tujuan (kode gardu ikut terbawa). Admin tidak ada di sini karena bisa membuka semuanya. */
+const PIN_DI_SINI = 'PIN Dashboard';
+const HALAMAN_PIN = {
+  kinerja: { pin: 'PIN Kinerja', nama: 'Kinerja Inspeksi Gardu', api: CFG.API_URL, sesi: 'kn_', url: () => alamatHalaman('kinerja.html') },
+  petugas: { pin: 'PIN Petugas Inspeksi', nama: 'Form Inspeksi', api: CFG.API_URL, sesi: 'fi_', url: kode => alamatHalaman('inspeksi.html') + (kode ? '#/input/' + kode : '') }
+};
+/* Alamat file lain di folder yang sama dengan halaman ini */
+function alamatHalaman(file) { return (/^https?:/.test(location.href) ? location.href : (CFG.PUBLIC_URL || location.href)).replace(/[?#].*$/, '').replace(/[^/]*$/, '') + file; }
+function kodeDiAlamat() { const m = location.hash.match(/^#\/(?:input|gardu)\/([^/]+)/); return m ? m[1] : params.get('gardu') ? encodeURIComponent(params.get('gardu')) : ''; }
+async function mintaSesi(server, pin) {
+  const res = await fetch(server, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'masuk', pin }) });
+  return res.json();
+}
+let alihTimer = 0;
+function tampilAlih(r) {
+  const h = HALAMAN_PIN[r.peran], frm = $('#loginForm'), box = $('#loginAlih');
+  let sisa = 6;
+  box.innerHTML = `<h3>Ini ${esc(h.pin)}</h3><p>Yang Anda masukkan adalah <b>${esc(h.pin)}</b>, bukan ${esc(PIN_DI_SINI)}. ${esc(h.nama)} akan terbuka otomatis dalam <b id="alihSisa">${sisa}</b> detik.</p>
+    <button class="btn primary" type="button" id="alihBuka">Buka ${esc(h.nama)} sekarang</button><button class="btn" type="button" id="alihBatal">Masukkan ${esc(PIN_DI_SINI)}</button>`;
+  const tutup = () => { clearInterval(alihTimer); box.hidden = true; box.innerHTML = ''; frm.classList.remove('alih'); };
+  const buka = () => {
+    clearInterval(alihTimer);
+    Object.entries({ kodeAkses: r.token, sesiExp: r.exp, sesiPeran: r.peran, aktifTerakhir: Date.now() }).forEach(([k, v]) => localStorage.setItem(h.sesi + k, v));
+    const url = h.url(kodeDiAlamat());
+    $('#alihBuka').disabled = $('#alihBatal').disabled = true; $('#alihBuka').textContent = 'Membuka…';
+    location.replace(url);
+  };
+  frm.classList.add('alih'); box.hidden = false; $('#loginKey').value = '';
+  $('#alihBuka').onclick = buka;
+  $('#alihBatal').onclick = () => { tutup(); $('#loginKey').focus(); };
+  $('#alihBuka').focus();
+  clearInterval(alihTimer);
+  alihTimer = setInterval(() => { if (--sisa <= 0) return buka(); $('#alihSisa').textContent = sisa; }, 1000);
+}
+/* Admin masuk: sesi Viewer/Petugas yang tersisa di halaman lain dibuang, supaya sesi Admin yang terbawa ke sana */
+function sesiAdminBerlakuDiSemua(awalanLain) {
+  if (localStorage.getItem(awalanLain + 'sesiPeran') !== 'admin') ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'].forEach(k => localStorage.removeItem(awalanLain + k));
+}
+
 /* ---------- Layar PIN ---------- */
 let keyWaiters = null;
 function askKey(msg) {
@@ -1030,13 +1101,13 @@ document.addEventListener('submit', async e => {
     let r;
     if (DEMO) r = { success: true, token: 'demo', exp: Date.now() + 8 * 3600e3, peran: 'admin' };
     else {
-      const res = await fetch(CFG.API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'masuk', pin: v }) });
-      r = await res.json();
+      r = await mintaSesi(CFG.API_URL, v);
     }
     if (!r.success) throw new Error(r.message || 'PIN salah.');
+    if (HALAMAN_PIN[r.peran]) return tampilAlih(r);
+    if (r.peran === 'admin') sesiAdminBerlakuDiSemua('fi_');
     localStorage.setItem('kodeAkses', r.token); localStorage.setItem('sesiExp', r.exp); localStorage.setItem('sesiPeran', r.peran);
     PERAN = r.peran; tampilPeran();
-    if (r.peran === 'petugas') { localStorage.setItem('modePetugas', '1'); btn.classList.remove('memeriksa'); btn.classList.add('berhasil'); btn.textContent = '✓ PIN Petugas, membuka Form Inspeksi…'; location.replace(linkInspeksi()); return; }
     tandaiAktif();
     berhasil = true;
     btn.classList.remove('memeriksa'); btn.classList.add('berhasil'); btn.textContent = '✓ PIN benar, membuka…';
@@ -1047,7 +1118,7 @@ document.addEventListener('submit', async e => {
     $('#loginMsg').textContent = /fetch|network|Failed/i.test(err.message) ? 'Tidak tersambung. Periksa sinyal lalu coba lagi.' : err.message;
     frm.classList.add('gagal'); inp.select();
   }
-  finally { btn.disabled = false; inp.readOnly = false; frm.classList.remove('memeriksa'); btn.classList.remove('memeriksa', 'berhasil'); btn.textContent = teks0; if (!berhasil) inp.focus(); }
+  finally { btn.disabled = false; inp.readOnly = false; frm.classList.remove('memeriksa'); btn.classList.remove('memeriksa', 'berhasil'); btn.textContent = teks0; if (!berhasil && !frm.classList.contains('alih')) inp.focus(); }
 });
 
 /* ---------- Sesi: kedaluwarsa & keluar otomatis bila tidak aktif ---------- */
@@ -1063,7 +1134,7 @@ function sesiValid() {
   return !!t && /^t\d+\./.test(t) && Date.now() < exp && Date.now() - akt < idle;
 }
 /* Halaman versi lama (tertahan di cache browser/GitHub) dengan server versi baru: muat ulang sekali tanpa cache */
-const VERSI_HALAMAN = 3;
+const VERSI_HALAMAN = 4;
 function cekVersiHalaman(v) {
   if (!(v > VERSI_HALAMAN) || sessionStorage.getItem('muatUlangVersi') === String(v)) return;
   sessionStorage.setItem('muatUlangVersi', String(v));
@@ -1136,7 +1207,7 @@ function applyList(data) {
   S.config = data.config || {};
   const adaPertanyaan = (S.pertanyaan || []).length;
   cekVersiHalaman(data.versiHalaman);
-  if (data.peran) { PERAN = data.peran; if (PERAN === 'petugas' && !MODE_P) { localStorage.setItem('modePetugas', '1'); location.replace(linkInspeksi()); return; } applyMode(); }
+  if (data.peran) { PERAN = data.peran; if (PERAN === 'petugas') { hapusSesi(); askKey('PIN Petugas Inspeksi tidak untuk Dashboard.').then(() => loadList(true)); return; } applyMode(); }
   S.pertanyaan = data.pertanyaan || S.pertanyaan || [];
   S.temuanPrio = data.temuanPrio || null; S.temuanBeban = data.temuanBeban || null;
   if (!adaPertanyaan && S.pertanyaan.length && location.hash.startsWith('#/gardu/')) setTimeout(route, 0);   // link/QR langsung ke gardu
@@ -1158,6 +1229,7 @@ function applyList(data) {
   $('#updatedInfo').textContent = data.updated ? 'Data per ' + new Date(data.updated).toLocaleString('id-ID') : '';
   fillPenyulang();
   renderDashboard();
+  muatTarget();
   renderTable();
   if (S.map) renderMap();
   { const pj = location.hash.replace(/^#\/?/, '').split('/');   // jangan timpa form ubah/tambah yang sedang diisi
@@ -1247,6 +1319,7 @@ function renderDashboard() {
   const oldest = it.filter(x => x.tsTerakhir).sort((a, b) => a.tsTerakhir - b.tsTerakhir).slice(0, 8);
 
   $('#dashBody').innerHTML = `
+    <div id="kartuTarget">${kartuTarget()}</div>
     <div class="grid kpis">
       ${kpi('Total gardu', fmt(it.length), fmt(plist.length) + ' penyulang' + ((S.jaringan || []).length ? ` · <a href="#/lateral">${fmt(S.jaringan.filter(x => kelompokJar(x.jenisAset) === 'lateral').length)} lateral</a> · <a href="#/switching">${fmt(S.jaringan.filter(x => kelompokJar(x.jenisAset) === 'switching').length)} switching</a> tidak dihitung` : ''))}
       ${kpi('Total kapasitas', fmt(totalKva) + '<small style="font-size:var(--fs-3);font-weight:600"> kVA</small>', avgLoad != null ? 'Rata-rata beban ' + fmt(avgLoad, 1) + '%' : '')}
@@ -1548,7 +1621,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.map-cari')) $(
 /* =====================================================
    DETAIL GARDU
    ===================================================== */
-function openGardu(kode) { go((MODE_P ? '#/input/' : '#/gardu/') + encodeURIComponent(kode)); }
+function openGardu(kode) { go('#/gardu/' + encodeURIComponent(kode)); }
 
 async function showDetail(kode) {
   const body = $('#detailBody');
@@ -3131,7 +3204,7 @@ async function simpanForm(tunda) {
         <a class="btn" href="#/input">Inspeksi gardu lain</a>
         <a class="btn no-petugas" href="#/jadwal">Jadwal</a>
       </div></div></div>`);
-    if (!MODE_P) loadList(true);   // petugas tidak perlu memuat ulang seluruh data setelah simpan
+    loadList(true);
   } catch (err2) {
     if (err2.jaringan) {
       try { await ANTRI.put(item); }
@@ -3376,10 +3449,10 @@ document.addEventListener('click', e => {
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  if (MODE_P && parts[0] !== 'input') { location.replace('#/input' + (parts[0] === 'gardu' && parts[1] ? '/' + parts[1] : '')); return; }
+  if (parts[0] === 'input' && document.documentElement.classList.contains('perlu-pin')) { location.replace(parts[1] ? '#/gardu/' + parts[1] : '#/dashboard'); return; }   // belum masuk: tetap di Dashboard
   if (parts[0] === 'input' && PERAN === 'viewer' && !DEMO) { toast('Akses Viewer hanya untuk melihat data. Input inspeksi perlu PIN Petugas atau Admin.'); location.replace(parts[1] ? '#/gardu/' + parts[1] : '#/dashboard'); return; }
   if (parts[0] === 'input' && !DEMO) { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; history.replaceState(null, '', k ? '#/gardu/' + encodeURIComponent(k) : '#/dashboard'); bukaInspeksi(k); return; }
-  const view = ['dashboard', 'peta', 'daftar', 'lateral', 'switching', 'profil', 'gardu', 'jadwal', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
+  const view = ['dashboard', 'peta', 'daftar', 'lateral', 'switching', 'profil', 'gardu', 'jadwal', 'kode', 'laporan', 'qr', 'input'].includes(parts[0]) ? parts[0] : 'dashboard';
   if (view !== 'input') { $('#stickySave').classList.remove('show'); stopGps(); if (FM && FM.idKirim) ANTRI.all().then(a => { const it = a.find(x => x.id === FM.idKirim); if (it) { it.tKirim = Date.now() + TUNDA_MENIT * 60000; ANTRI.put(it).then(cekAntrian); } }).catch(() => {}); }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
@@ -3390,7 +3463,8 @@ function route() {
   if (view === 'gardu') showDetail(parts[1] ? decodeURIComponent(parts[1]) : (S.lastKode || ''));
   if (view === 'gardu' && parts[1]) S.lastKode = decodeURIComponent(parts[1]);
   const whenReady = fn => { if (S.items.length) fn(); else { const t = setInterval(() => { if (S.items.length) { clearInterval(t); fn(); } }, 200); } };
-  if (view === 'jadwal') whenReady(renderJadwal);
+  if (view === 'jadwal') { whenReady(renderJadwal); muatSaran(); }
+  if (view === 'kode') whenReady(() => { if (isAdmin()) muatKode(); else location.replace('#/dashboard'); });
   if (view === 'profil') whenReady(renderProfil);
   if (view === 'lateral' || view === 'switching') whenReady(() => renderJaringan(view, parts[1] ? decodeURIComponent(parts[1]) : ''));
   if (view === 'qr') { const k = parts[1] ? decodeURIComponent(parts[1]) : ''; const go2 = () => whenReady(() => renderQR(k)); window.qrcode ? go2() : setTimeout(go2, 600); }
@@ -3410,6 +3484,144 @@ window.addEventListener('afterprint', () => { if (themeSebelumCetak) document.do
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('theme', t); if (S.items.length) renderDashboard(); if (location.hash.startsWith('#/gardu/')) route(); }
 $('#btnTheme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 $('#btnRefresh').addEventListener('click', () => { S.detailCache = {}; loadList(true); if (location.hash.startsWith('#/gardu/')) route(); });
+
+/* =====================================================
+   TARGET (ringkasan), SARAN INSPEKSI, KODE & MAPPING
+   Rincian target ada di kinerja.html. Data dari Code.gs: action kinerja / saran / kode, perubahan lewat POST monitoring.
+   ===================================================== */
+const chipPy = p => p && p !== '-' ? `<span class="py">${esc(p)}</span>` : '<span class="py" style="opacity:.7">penyulang belum tercatat</span>';
+const ruteMaps = (la, lo) => `https://www.google.com/maps/dir/?api=1&destination=${la},${lo}`;
+const tglInt = n => n ? fmtDate(new Date(Math.floor(n / 1e4), Math.floor(n / 100) % 100 - 1, n % 100).getTime()) : '–';
+
+function muatTarget() {
+  if (DEMO) return;
+  api('kinerja').then(d => { S.target = d; const k = $('#kartuTarget'); if (k) k.innerHTML = kartuTarget(); }).catch(() => {});   // server lama: kartu tidak tampil
+}
+function kartuTarget() {
+  const D = S.target; if (!D) return '';
+  const h = new Date(Math.floor(D.hariIni / 1e4), Math.floor(D.hariIni / 100) % 100 - 1, D.hariIni % 100), T = D.target, y = h.getFullYear(), m = h.getMonth();
+  const kunci = d => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), iso = d => String(kunci(d)).replace(/(....)(..)(..)/, '$1-$2-$3');
+  const kerja = (a, b) => { let n = 0; for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) if (d.getDay() % 6 && !T.libur.some(l => l[0] === iso(d))) n++; return n; };
+  const a = new Date(y, m, 1), z = new Date(y, m + 1, 0), n = D.tahun[y] ? D.tahun[y].bulan[m].n : 0, tot = kerja(a, z), harus = tot ? Math.round(T.bulanan * kerja(a, h) / tot) : T.bulanan;
+  const s = new Date(y, m, h.getDate() - (h.getDay() + 6) % 7), mg = D.minggu[kunci(s)] || 0, sel = n - harus;
+  return `<a class="card" href="kinerja.html" style="display:block;color:inherit;text-decoration:none;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3>Target inspeksi ${h.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h3>
+      <span class="tanda ${n >= T.bulanan || sel >= 0 ? 'ok' : 'tunggu'}">${n >= T.bulanan ? '✓ Target tercapai' : sel >= 0 ? '✓ Sesuai target' + (sel ? ', lebih ' + sel : '') : 'Kurang ' + -sel + ' dari yang seharusnya'}</span></div>
+    <div class="lajur"><i style="width:${Math.min(100, n / T.bulanan * 100)}%"></i><b style="left:${Math.min(100, harus / T.bulanan * 100)}%"><span>seharusnya ${harus}</span></b></div>
+    <div style="display:flex;gap:4px 22px;flex-wrap:wrap"><span><b>${n}</b> dari ${T.bulanan} gardu bulan ini</span><span><b>${mg}</b> dari ${T.mingguan} minggu ini</span>${D.saran.jumlah ? `<span><b>${D.saran.selesai}</b> dari ${D.saran.jumlah} saran selesai</span>` : ''}<span class="muted">Lihat rincian ›</span></div></a>`;
+}
+
+/* ---------- Saran inspeksi minggu ini ---------- */
+const JENIS_SARAN = { dekat: 'Berdekatan', 'tanpa koordinat': 'Belum ada koordinat', 'belum pernah': 'Belum pernah diinspeksi' };
+async function muatSaran() {
+  const w = $('#saranBody'); if (DEMO) return;
+  try { S.saran = await api('saran'); gambarSaran(); }
+  catch (e) { if (/Action tidak dikenal/.test(e.message)) w.innerHTML = ''; else w.innerHTML = `<div class="card section-gap">Saran inspeksi belum bisa dimuat: ${esc(e.message)}</div>`; }
+}
+function gambarSaran() {
+  const D = S.saran, w = $('#saranBody'), g = {};
+  if (!D.isi.length) { w.innerHTML = `<div class="card" style="margin-bottom:14px"><h3>Saran inspeksi minggu ini</h3><p class="sub" style="margin:0">Daftar minggu ini belum dibuat. ${isAdmin() ? '<button class="btn primary" data-buatsaran>Buat sekarang</button>' : ''}</p></div>`; return; }
+  D.isi.forEach(x => (g[x.kelompok] = g[x.kelompok] || []).push(x));
+  w.innerHTML = `<div class="card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><h3>Saran inspeksi minggu ini: ${D.isi.length} gardu</h3>
+    <p class="sub" style="margin:0"><b>${D.selesai}</b> selesai. Berlaku mulai Senin ${tglInt(D.minggu)}, diperbarui tiap Senin. Hanya saran: gardu di luar daftar tetap dihitung ke target.</p></div>${isAdmin() ? '<button class="btn" data-buatsaran>Buat ulang daftar</button>' : ''}</div></div>
+    <div class="saran-grid" style="margin-bottom:18px">${Object.keys(g).map(k => { const a = g[k], py = [...new Set(a.map(x => x.penyulang))]; return `<div class="card"><h3>Kelompok ${k} ${py.length === 1 ? chipPy(py[0]) : ''}</h3><p class="sub" style="margin-bottom:6px">${JENIS_SARAN[a[0].jenis] || ''} · ${a.filter(x => x.selesai).length} dari ${a.length} selesai</p>
+      ${a.map(x => `<div class="saran-it ${x.selesai ? 'selesai' : ''}"><div><b class="kd">${x.jenis === 'belum pernah' ? esc(x.nama || x.kode) : `<a href="#/gardu/${encodeURIComponent(x.kode)}">${esc(x.kode)}</a>`}</b> ${chipPy(x.penyulang)}
+        <small>${esc(x.alasan)}</small>${x.petunjuk ? `<small>${esc(x.petunjuk)}</small>` : ''}</div>
+        <div style="display:flex;gap:6px;flex-direction:column;align-items:flex-end">${x.selesai ? '<span class="tanda ok">✓ Selesai</span>' : (x.la ? `<a class="btn kecil" target="_blank" rel="noopener" href="${ruteMaps(x.la, x.lo)}">Rute</a>` : '') + (isAdmin() ? `<button class="btn kecil" data-gantisaran="${x.baris}">Ganti</button>` : '')}</div></div>`).join('')}</div>`; }).join('')}</div>`;
+}
+/* Modal Admin: isian + nama, kirim ke POST monitoring */
+function modalMon(judul, isi, teks, ambil, selesai) {
+  const w = bukaModal(`<h3>${judul}</h3>${isi}<div class="field" style="margin-top:8px"><label>Nama Anda *</label><input id="mOleh" value="${esc(localStorage.getItem('petugas') || '')}"></div>
+    <div class="errors"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button class="btn" data-tutup>Batal</button><button class="btn primary" data-kirim>${teks}</button></div>`);
+  w.querySelector('[data-kirim]').onclick = async e => {
+    const err = w.querySelector('.errors'), oleh = w.querySelector('#mOleh').value.trim(), salah = t => { err.textContent = t; err.classList.add('show'); };
+    const d = ambil(w); if (typeof d === 'string') return salah(d);
+    if (!oleh) return salah('Isi nama Anda.');
+    localStorage.setItem('petugas', oleh); e.target.disabled = true; e.target.textContent = 'Menyimpan…';
+    try { const r = await apiPost('monitoring', Object.assign({ oleh }, d)); w.remove(); selesai(r); }
+    catch (x) { salah(x.message); e.target.disabled = false; e.target.textContent = teks; }
+  };
+  return w;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-buatsaran], [data-gantisaran]'); if (!b) return;
+  if (b.dataset.gantisaran) {
+    const x = S.saran.isi.find(s => s.baris === +b.dataset.gantisaran);
+    modalMon('Ganti ' + esc(x.kode || x.nama), '<p class="sub">Isi kode gardu penggantinya. Berlaku untuk minggu ini.</p><div class="field"><label>Kode gardu pengganti *</label><input id="gKode" placeholder="contoh: GS 056" autocapitalize="characters"></div>', 'Ganti',
+      w => { const kode = w.querySelector('#gKode').value.trim(); return kode ? { sub: 'gantiSaran', baris: x.baris, lama: x.kode + '|' + x.nama, kode } : 'Isi kode gardu pengganti.'; }, () => { toast('Saran diganti'); muatSaran(); });
+  } else modalMon('Buat ulang saran minggu ini?', '<p class="sub">Daftar dihitung lagi dari data terbaru. Penggantian yang sudah dibuat minggu ini hilang.</p>', 'Buat ulang', () => ({ sub: 'buatSaran' }), () => { toast('Daftar saran dibuat'); muatSaran(); });
+});
+
+/* ---------- Kode & Mapping ---------- */
+const KD = { py: '', cari: '', semua: false, pyB: '' };
+async function muatKode() {
+  const w = $('#kodeBody'); if (DEMO) { w.innerHTML = '<div class="card empty">Tidak tersedia di mode contoh.</div>'; return; }
+  if (!S.kode) w.innerHTML = '<div class="loading"><div class="spinner"></div>Memuat…</div>';
+  try { S.kode = await api('kode'); gambarKode(); }
+  catch (e) { w.innerHTML = `<div class="card empty">${/Action tidak dikenal/.test(e.message) ? 'Server belum diperbarui. Deploy versi baru Code.gs dulu.' : esc(e.message)}<br><br><button class="btn" onclick="muatKode()">Coba lagi</button></div>`; }
+}
+/* 'GS 383','GS 384','GS 385' -> 'GS 383–385' */
+function rapatKode(a) {
+  const out = []; let m = null;
+  a.forEach(k => { const [h, n] = k.split(' '); if (m && m.h === h && +n === m.b + 1) m.b = +n; else out.push(m = { h, a: n, b: +n }); });
+  return out.map(x => x.h + ' ' + x.a + (x.b > +x.a ? '–' + String(x.b).padStart(3, '0') : '')).join(', ');
+}
+const LOK = { 3: ['Titik ada', 'ok'], 2: ['Dekat titik diketahui', 'ok'], 1: ['Perkiraan', 'tunggu'], 0: ['Belum diketahui', ''] };
+function gambarKode() {
+  const D = S.kode, nt = D.awalan.reduce((a, x) => a + x.menunggu.length, 0);
+  const pys = l => [...new Set(l.map(x => x.penyulang).filter(p => p && p !== '-'))].sort(), op = (l, v) => '<option value="">Semua penyulang</option>' + pys(l).map(p => `<option ${p === v ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  const st = x => !x.tPakai ? ['Diberikan ke petugas', 'tunggu'] : x.diSld ? ['Sudah masuk SLD', 'ok'] : x.status === 'DISETUJUI' ? ['Dipakai, laporkan ke mapping', 'tunggu'] : x.status === 'DITOLAK' ? ['Ditolak mapping, ganti nomornya', 'tunggu'] : ['Dipakai, tunggu persetujuan', 'tunggu'];
+  const cari = norm(KD.cari), bs = D.belumSld.filter(x => (!KD.py || x.penyulang === KD.py) && (!cari || norm(x.kode + x.alamat).includes(cari)));
+  const bp = D.belumPernah.filter(x => !KD.pyB || x.penyulang === KD.pyB).sort((a, b) => b.lokasi.tingkat - a.lokasi.tingkat || String(a.penyulang).localeCompare(b.penyulang) || a.urut - b.urut);
+  const jl = [3, 2, 1, 0].map(t => D.belumPernah.filter(x => x.lokasi.tingkat === t).length);
+  $('#kodeBody').innerHTML = `
+    <div class="card"><h3>Kode gardu baru</h3><p class="sub">Nomor diambil dari celah yang belum pernah dipakai di data gardu, form, dan daftar SLD. Petugas mendapat nomor yang sudah disetujui mapping dulu.</p>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Awalan</th><th class="r">Jumlah gardu</th><th>Siap pakai (disetujui)</th><th>Menunggu mapping</th><th>Usulan berikutnya</th><th class="r">Sisa celah</th><th></th></tr></thead><tbody>
+      ${D.awalan.map(x => `<tr><td><b>${esc(x.a)}</b></td><td class="r num">${fmt(x.gardu)}</td><td>${x.siap.length ? `<span class="tanda ok">${x.siap.length} nomor</span> ${esc(rapatKode(x.siap))}` : '<span class="muted">belum ada</span>'}</td>
+        <td>${x.menunggu.length ? `<span class="tanda tunggu">${x.menunggu.length} nomor</span> ${esc(rapatKode(x.menunggu))}` : '<span class="muted">–</span>'}</td><td>${esc(rapatKode(x.usul))}</td><td class="r num">${x.celah || 'habis'}</td>
+        <td><button class="btn kecil" data-ajukan="${esc(x.a)}">Ajukan</button></td></tr>`).join('')}</tbody></table></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-salinmapping ${nt ? '' : 'disabled'}>Salin daftar untuk mapping (${nt})</button><button class="btn" data-jawabmapping ${nt ? '' : 'disabled'}>Tandai hasil dari mapping</button></div></div>
+    <div class="card section-gap"><h3>Riwayat pemakaian kode</h3><p class="sub">Dari nomor diberikan ke petugas sampai masuk SLD.</p>${D.riwayat.length ? `<div class="table-wrap" style="max-height:340px"><table class="data"><thead><tr><th>Kode</th><th>Petugas</th><th>Diberikan</th><th>Dipakai</th><th>Status</th><th></th></tr></thead><tbody>
+      ${D.riwayat.map(x => { const s = st(x); return `<tr><td><b>${esc(x.kode)}</b></td><td>${esc(x.petugas || '–')}</td><td>${x.tPesan ? fmtDate(x.tPesan) : '–'}</td><td>${x.tPakai ? fmtDate(x.tPakai) : '–'}</td><td><span class="tanda ${s[1]}">${s[0]}</span></td>
+        <td>${x.tPakai ? (x.diSld ? '' : `<button class="btn kecil" data-sldkode="${esc(x.kode)}">Sudah di SLD</button>`) : `<button class="btn kecil" data-lepas="${esc(x.kode)}">Lepas</button>`}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Belum ada nomor yang diberikan.</p>'}</div>
+    <div class="card section-gap"><h3>Status SLD</h3><p class="sub"><b>${fmt(D.sudahSld)}</b> gardu sudah ada di SLD, <b>${fmt(D.belumSld.length)}</b> belum. Centang gardu yang sudah digambar mapping, lalu tandai.</p>
+      <div class="toolbar"><input id="kdCari" placeholder="Cari kode / alamat" value="${esc(KD.cari)}"><select id="kdPy">${op(D.belumSld, KD.py)}</select><button class="btn primary" data-sldcentang>Tandai sudah ada di SLD</button></div>
+      <div class="table-wrap" style="max-height:380px"><table class="data"><thead><tr><th><input type="checkbox" id="kdSemua" aria-label="Pilih semua"></th><th>Kode</th><th>Penyulang</th><th>Alamat</th><th>Terakhir diinspeksi</th></tr></thead><tbody id="kdBaris">
+      ${bs.map(x => `<tr><td><input type="checkbox" data-pilihsld="${esc(x.kode)}" aria-label="${esc(x.kode)}"></td><td><a href="#/gardu/${encodeURIComponent(x.kode)}"><b>${esc(x.kode)}</b></a></td><td>${chipPy(x.penyulang)}</td><td>${esc(x.alamat || '–')}</td><td>${tglInt(x.terakhir)}</td></tr>`).join('') || '<tr><td colspan="5">Tidak ada.</td></tr>'}</tbody></table></div></div>
+    <div class="card section-gap"><h3>Ada di SLD, belum pernah diinspeksi (${fmt(D.belumPernah.length)})</h3><p class="sub">${jl[0]} punya titik, ${jl[1]} dekat gardu induk atau lateral yang titiknya diketahui, ${jl[2]} diperkirakan dari gardu tetangga di SLD, ${jl[3]} belum diketahui. Yang lokasinya paling jelas didahulukan dalam saran. Isi titik bila mapping memberi koordinatnya.</p>
+      <div class="toolbar"><select id="kdPyB">${op(D.belumPernah, KD.pyB)}</select></div>
+      <div class="table-wrap" style="max-height:420px"><table class="data"><thead><tr><th>Nama di SLD</th><th>Penyulang</th><th>Lokasi</th><th></th></tr></thead><tbody>
+      ${bp.map(x => `<tr><td><b>${esc(x.nama)}</b>${x.kode ? '' : ' <small class="muted">belum berkode</small>'}</td><td>${chipPy(x.penyulang)}</td><td><span class="tanda ${LOK[x.lokasi.tingkat][1]}">${LOK[x.lokasi.tingkat][0]}</span> ${x.lokasi.la ? `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.lokasi.la},${x.lokasi.lo}">${esc(x.lokasi.teks)}</a>` : esc(x.lokasi.teks)}</td>
+        <td style="white-space:nowrap"><button class="btn kecil" data-titik="${esc(x.nama)}">Isi titik</button> <button class="btn kecil" data-cocok="${esc(x.nama)}">Cocokkan</button></td></tr>`).join('')}</tbody></table></div></div>`;
+  $('#kdPy').onchange = e => { KD.py = e.target.value; gambarKode(); }; $('#kdPyB').onchange = e => { KD.pyB = e.target.value; gambarKode(); };
+  $('#kdCari').onchange = e => { KD.cari = e.target.value; gambarKode(); };
+  $('#kdSemua').onchange = e => document.querySelectorAll('[data-pilihsld]').forEach(c => c.checked = e.target.checked);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ajukan],[data-salinmapping],[data-jawabmapping],[data-lepas],[data-sldkode],[data-sldcentang],[data-titik],[data-cocok]'); if (!b || b.disabled) return;
+  const d = b.dataset, ulang = t => r => { toast(typeof t === 'function' ? t(r) : t); muatKode(); }, tunggu = S.kode.awalan.flatMap(x => x.menunggu);
+  if (d.ajukan) modalMon('Ajukan nomor ' + esc(d.ajukan), `<p class="sub">Nomor masuk daftar "Menunggu mapping". Setelah itu tekan Salin daftar dan kirim ke mapping.</p><div class="field"><label>Jumlah nomor</label><input id="aJml" type="number" min="1" max="50" value="10"></div>`, 'Ajukan',
+    w => ({ sub: 'ajukan', awalan: d.ajukan, jumlah: +w.querySelector('#aJml').value }), ulang(r => rapatKode(r.kode) + ' siap dikirim ke mapping'));
+  if ('salinmapping' in d) {
+    const teks = 'Mohon dicek, apakah nomor gardu berikut belum dipakai di database mapping:\n' + S.kode.awalan.filter(x => x.menunggu.length).map(x => x.a + ': ' + x.menunggu.join(', ')).join('\n') + '\n\nBalas nomor yang boleh dipakai dan yang sudah terpakai. Terima kasih.';
+    try { await navigator.clipboard.writeText(teks); toast('Daftar disalin, tinggal tempel ke WhatsApp'); }
+    catch (x) { const w = bukaModal(`<h3>Salin teks ini</h3><textarea rows="9" style="width:100%">${esc(teks)}</textarea><div style="text-align:right;margin-top:8px"><button class="btn" data-tutup>Tutup</button></div>`); w.querySelector('textarea').select(); }
+  }
+  if ('jawabmapping' in d) modalMon('Hasil dari mapping', `<p class="sub">Biarkan centang pada nomor yang <b>boleh dipakai</b>. Hapus centang pada nomor yang sudah terpakai di mapping. Hapus centang judul awalan yang belum dijawab.</p>
+    <div style="max-height:46vh;overflow:auto">${S.kode.awalan.filter(x => x.menunggu.length).map(x => `<div style="margin:10px 0" data-grupjwb><label style="font-weight:700"><input type="checkbox" data-jawabgrup checked> ${esc(x.a)} sudah dijawab mapping</label><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 0 22px">${x.menunggu.map(k => `<label style="white-space:nowrap"><input type="checkbox" data-jwb="${esc(k)}" checked> ${esc(k)}</label>`).join('')}</div></div>`).join('')}</div>`, 'Simpan hasil',
+    w => { const ya = [], tidak = []; w.querySelectorAll('[data-grupjwb]').forEach(g => { if (g.querySelector('[data-jawabgrup]').checked) g.querySelectorAll('[data-jwb]').forEach(c => (c.checked ? ya : tidak).push(c.dataset.jwb)); }); return ya.length + tidak.length ? { sub: 'jawab', ya, tidak } : 'Belum ada nomor yang dijawab.'; },
+    r => { if (r.bentrok && r.bentrok.length) tanya('Nomor ditolak tetapi sudah dipakai', '<b>' + esc(r.bentrok.join(', ')) + '</b> sudah tercatat pada inspeksi. Hubungi petugas supaya nomornya diganti di lapangan, lalu perbaiki kodenya di sheet.', 'Mengerti', { bahaya: false }); toast('Hasil mapping disimpan'); muatKode(); });
+  if (d.lepas) modalMon('Lepas ' + esc(d.lepas) + '?', '<p class="sub">Nomor ini sudah ditampilkan ke petugas tetapi belum dipakai. Pastikan belum dicat di gardu sebelum dilepas untuk petugas lain.</p>', 'Lepas nomor', () => ({ sub: 'lepas', kode: [d.lepas] }), ulang('Nomor dilepas'));
+  if (d.sldkode) modalMon(esc(d.sldkode) + ' sudah ada di SLD?', '', 'Tandai', () => ({ sub: 'sld', kode: [d.sldkode], sudah: true }), ulang('Status SLD disimpan'));
+  if ('sldcentang' in d) {
+    const k = [...document.querySelectorAll('[data-pilihsld]:checked')].map(c => c.dataset.pilihsld); if (!k.length) return toast('Centang dulu gardunya');
+    modalMon(k.length + ' gardu sudah ada di SLD?', `<p class="sub">${esc(k.slice(0, 30).join(', '))}${k.length > 30 ? ' dan ' + (k.length - 30) + ' lagi' : ''}</p>`, 'Tandai sudah ada', () => ({ sub: 'sld', kode: k, sudah: true }), ulang('Status SLD disimpan'));
+  }
+  if (d.titik) modalMon('Titik ' + esc(d.titik), '<p class="sub">Tempel koordinat dari mapping atau Google Maps, urutan latitude lalu longitude.</p><div class="field"><label>Koordinat *</label><input id="tKoor" placeholder="1.2885, 97.6143"></div>', 'Simpan titik',
+    w => { const m = w.querySelector('#tKoor').value.trim().match(/^(-?\d+[.,]\d+)\s*[,; ]\s*(-?\d+[.,]\d+)$/); return m ? { sub: 'titik', nama: d.titik, lat: +m[1].replace(',', '.'), lng: +m[2].replace(',', '.') } : 'Koordinat belum benar. Contoh: 1.2885, 97.6143'; }, ulang('Titik disimpan'));
+  if (d.cocok) modalMon('Cocokkan ' + esc(d.cocok), '<p class="sub">Isi bila gardu ini ternyata sudah pernah diinspeksi dengan kode lain di lapangan. Gardu akan keluar dari daftar "belum pernah".</p><div class="field"><label>Kode di lapangan *</label><input id="cKode" placeholder="contoh: HG 312" autocapitalize="characters"></div>', 'Cocokkan',
+    w => { const kode = w.querySelector('#cKode').value.trim(); return kode ? { sub: 'cocok', nama: d.cocok, kode } : 'Isi kode di lapangan.'; }, ulang('Gardu dicocokkan'));
+});
 
 /* =====================================================
    MODE DEMO (data contoh, bukan data asli)
@@ -3587,7 +3799,7 @@ if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost/.test(location.
   if (DEMO) { const b = $('#banner'); b.textContent = 'Mode demo: data di halaman ini adalah data CONTOH, bukan data gardu asli. Isi API_URL di bagian PENGATURAN untuk memakai data spreadsheet.'; b.classList.add('show'); }
   // Link lama / QR: ?gardu=GS010
   const g = params.get('gardu');
-  if (g && !location.hash) location.replace((MODE_P ? '#/input/' : '#/gardu/') + encodeURIComponent(g));
+  if (g && !location.hash) location.replace('#/gardu/' + encodeURIComponent(g));
   applyMode();
   route();
   loadList(false).then(() => prosesAntrian()).catch(() => cekAntrian());
