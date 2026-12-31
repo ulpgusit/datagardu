@@ -65,7 +65,11 @@ h2 { font-size: 16px; margin: 0 0 2px; } h2 span { font-weight: 400; color: var(
 .mk { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--tx); } .mk b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 500; }
 .mk.ki b { left: 0; transform: none; } .mk.ka b { left: auto; right: 0; transform: none; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; } .facts div { border-left: 3px solid var(--bd); padding-left: 10px; } .facts b { display: block; font-size: 18px; } .facts small { color: var(--t2); font-size: 12px; }
-.saran { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bd); } .saran .tr { height: 10px; margin: 6px 0 0; }
+.sprog { min-width: 170px; } .sprog .tr { height: 10px; margin: 6px 0 0; }
+.sg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .sk { margin: 18px 0 -4px; font-weight: 600; } .sk span { font-weight: 400; color: var(--t2); }
+.si { border: 1px solid var(--bd); border-radius: 10px; padding: 9px 10px; min-width: 0; overflow-wrap: anywhere; } .si b { display: block; font-size: 15px; line-height: 1.25; } .si small { display: block; color: var(--t2); font-size: 12px; } .si .py { color: var(--tx); font-weight: 600; } .si.ok { background: var(--okbg); border-color: transparent; } .si.ok .st { color: var(--ok); font-weight: 600; }
+.kg { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px 26px; } .kw { border-top: 1px solid var(--bd); padding: 10px 0 4px; display: grid; grid-template-columns: 46px 1fr; gap: 4px 8px; } .kw > b { font-size: 20px; line-height: 1.2; } .kw p { margin: 0 0 4px; } .kw small { font-size: 12px; color: var(--t2); }
+.no { display: inline-block; border-radius: 6px; padding: 1px 7px; margin: 2px 4px 2px 0; white-space: nowrap; font-variant-numeric: tabular-nums; border: 1px dashed var(--t2); color: var(--t2); } .no.ya { background: var(--okbg); color: var(--ok); border: 1px solid transparent; font-weight: 600; }
 .row { display: grid; grid-template-columns: var(--lb, 40px) 1fr 40px; gap: 8px; align-items: center; height: 24px; width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 0; text-align: left; }
 button.row { cursor: pointer; border-radius: 6px; } button.row:hover, button.row.pil { background: var(--grid); } button.row.pil span:first-child { font-weight: 700; }
 .row > span:first-child { white-space: nowrap; } .row .b { height: 14px; } .row .b i { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; } .row.now .b i { background: repeating-linear-gradient(45deg, var(--bar) 0 5px, var(--bar2) 5px 8px); }
@@ -85,6 +89,8 @@ footer { max-width: 1080px; margin: auto; padding: 4px 16px 24px; color: var(--t
 @media (max-width: 760px) { main { padding: 10px; gap: 10px; } .c7, .c5, .c4 { grid-column: 1/-1; } .facts b { font-size: 16px; } .d.off small + small { font-size: 9px; }
   header { padding-left: 10px; padding-right: 10px; } header .in { gap: 6px; } .brand-mark { width: 38px; height: 38px; } h1 { font-size: 15px; letter-spacing: .4px; } .ib { padding: 0; min-width: 40px; height: 40px; } .ib span { display: none; }
   #hero { padding: 6px 8px 0; } .hatas { padding: 0 2px; flex-wrap: nowrap; align-items: flex-start; } .hatas .alat { gap: 6px; padding-top: 2px; } .hatas select { padding: 8px 6px; } #hero h2 { font-size: 20px; } .tf .bd { width: 25px; height: 28px; border-radius: 5px; } .tf .bd svg { width: 15px; } .tf .is { width: 14px; background: linear-gradient(90deg, #fff 0 2px, transparent 2px 6px, #fff 6px 8px, transparent 8px 12px, #fff 12px); } .tf b { font-size: 13px; } }
+@media (max-width: 1000px) { .sg { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+@media (max-width: 760px) { .sg { grid-template-columns: 1fr; gap: 0; } .si { border: 0; border-top: 1px solid var(--bd); border-radius: 0; padding: 8px 4px; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; } .si .st { grid-column: 1 / -1; } .si .py { text-align: right; align-self: center; font-size: 13px; } .sprog { width: 100%; } }
 @media (max-width: 380px) { header .lok { display: none; } #peran:not(:empty) { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media print { header { position: static; } .ib, .btn, #tip, #info { display: none !important; } header, #hero, .fl, .b i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .card { break-inside: avoid; } }
@@ -112,7 +118,7 @@ const API = window.APP_CONFIG.API_URL, $ = s => document.querySelector(s), L = l
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Number(n || 0).toLocaleString('id-ID');
 const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], BL3 = BLN.map(x => x === 'Agustus' ? 'Agu' : x.slice(0, 3));
-let D = null, Y = 0, M = 0, semuaMinggu = false;
+let D = null, Y = 0, M = 0, semuaMinggu = false, X = null, xGagal = '', semuaSaran = false;
 
 /* ---------- Sesi: Admin / Viewer berbagi sesi dengan Dashboard; PIN Kinerja punya sesi sendiri (awalan kn_) ---------- */
 const KUNCI = ['kodeAkses', 'sesiExp', 'sesiPeran', 'aktifTerakhir'];
@@ -124,7 +130,7 @@ let P = sah('') && baca('', 'sesiPeran') !== 'petugas' ? '' : 'kn_';
 const aktif = () => L.setItem(P + 'aktifTerakhir', Date.now()), kunci = () => baca(P, 'kodeAkses') || '';
 const sesiOk = () => L.getItem('tanpaPin') === '1' || sah(P);
 const hapusSesi = () => KUNCI.forEach(k => L.removeItem(P + k));
-function mintaPin(msg) { D = null; $('#isi').innerHTML = ''; kosongkanHero(''); $('#pinMsg').textContent = msg && msg !== 'Masukkan PIN.' ? msg : ''; $('#login').style.display = 'grid'; setTimeout(() => $('#pin').focus(), 50); }
+function mintaPin(msg) { D = X = null; $('#isi').innerHTML = ''; kosongkanHero(''); $('#pinMsg').textContent = msg && msg !== 'Masukkan PIN.' ? msg : ''; $('#login').style.display = 'grid'; setTimeout(() => $('#pin').focus(), 50); }
 let tAktif = 0;
 ['pointerdown', 'keydown', 'scroll'].forEach(e => addEventListener(e, () => { if (D && Date.now() - tAktif > 15000 && sesiOk()) { tAktif = Date.now(); aktif(); } }, { passive: true }));
 setInterval(() => { if (D && !sesiOk()) { hapusSesi(); mintaPin('Sesi berakhir. Masukkan PIN lagi.'); } }, 30000);
@@ -174,7 +180,7 @@ async function muat() {
     if (!r.success) throw new Error(r.message === 'Action tidak dikenal.' ? 'Server belum diperbarui. Deploy versi baru Code.gs dulu.' : r.message);
     D = r; const y = Math.floor(D.hariIni / 1e4), m = Math.floor(D.hariIni / 100) % 100;
     if (!Y) { Y = y; M = m; }
-    gambar(); alirkan(); if (ulang) info('Data sudah diperbarui');
+    gambar(); alirkan(); muatDaftar(); if (ulang) info('Data sudah diperbarui');
   } catch (err) {
     if (D) info(err.message); else { kosongkanHero('Data belum bisa dimuat'); $('#isi').innerHTML = `<div class="card muat">${esc(err.message)}<br><br><button class="btn p" id="ulang">Coba lagi</button></div>`; $('#ulang').onclick = muat; }
   } finally { $('#bMuat').disabled = false; $('#atas').classList.remove('sibuk'); }
@@ -184,7 +190,8 @@ async function muat() {
 const kD = d => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), dK = n => new Date(Math.floor(n / 1e4), Math.floor(n / 100) % 100 - 1, n % 100);
 const tambah = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), senin = d => tambah(d, -((d.getDay() + 6) % 7));
 const tgl = d => d.getDate() + ' ' + BL3[d.getMonth()];
-const mingguKe = d => { const t = tambah(senin(d), 3), a = new Date(t.getFullYear(), 0, 4); return { y: t.getFullYear(), n: 1 + Math.round((senin(t) - senin(a)) / 6048e5) }; };
+/* Minggu ikut bulan hari Seninnya, dihitung dari Senin pertama bulan itu: 28 Des - 3 Jan = Minggu ke-4 Desember */
+const mingguKe = d => Math.ceil(senin(d).getDate() / 7), namaMinggu = d => `Minggu ke-${mingguKe(d)} ${BLN[senin(d).getMonth()]}`;
 const libur = d => { const k = kD(d), s = String(k), iso = s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6), x = D.target.libur.find(l => l[0] === iso); return x ? x[1] : (d.getDay() % 6 === 0 ? 'libur' : ''); };
 function kerja(a, b) { let n = 0; for (let d = a; d <= b; d = tambah(d, 1)) if (!libur(d)) n++; return n; }
 
@@ -211,8 +218,8 @@ function gambar() {
   // Minggu
   const s0 = senin(kini), nMg = D.minggu[kD(s0)] || 0, lm = laju(s0, tambah(s0, 6), T.mingguan);
   const mg = [];
-  if (semuaMinggu) { for (let d = senin(new Date(Y, 0, 4)); mingguKe(d).y === Y && d <= kini; d = tambah(d, 7)) mg.push(d); } else for (let i = 7; i >= 0; i--) mg.push(tambah(s0, -7 * i));
-  const barisMg = mg.map(d => ({ n: `${mingguKe(d).n} · ${d.getDate()}/${d.getMonth() + 1}`, t: `Minggu ke-${mingguKe(d).n}, ${tgl(d)} sampai ${tgl(tambah(d, 6))} ${tambah(d, 6).getFullYear()}`, v: D.minggu[kD(d)] || 0, now: +d === +s0 }));
+  if (semuaMinggu) { for (let d = senin(new Date(Y, 0, 7)); d.getFullYear() === Y && d <= kini; d = tambah(d, 7)) mg.push(d); } else for (let i = 7; i >= 0; i--) mg.push(tambah(s0, -7 * i));
+  const barisMg = mg.map(d => ({ n: `Ke-${mingguKe(d)} ${BL3[d.getMonth()]} · ${d.getDate()}/${d.getMonth() + 1}`, t: `${namaMinggu(d)} ${d.getFullYear()}, ${tgl(d)} sampai ${tgl(tambah(d, 6))} ${tambah(d, 6).getFullYear()}`, v: D.minggu[kD(d)] || 0, now: +d === +s0 }));
   const hariIsi = Object.keys(th.hari).filter(h => Math.floor(h / 100) === Y * 100 + M && th.hari[h]).length || 1;
   // Kalender
   let cal = 'Sen Sel Rab Kam Jum Sab Min'.split(' ').map(x => `<div class="h">${x}</div>`).join('') + '<div></div>'.repeat((a.getDay() + 6) % 7);
@@ -228,10 +235,11 @@ function gambar() {
   $('#isi').innerHTML = `
   <section class="card c7"><div class="hero"><div><h2>${nm}</h2><div class="big"><span class="ag" data-n="bulan">${fmt(B.n)}</span> <span>dari ${fmt(T.bulanan)} gardu</span></div></div><span class="chip n">${Math.floor(B.n / T.bulanan * 100)}% dari target</span></div>
     <div class="tr"><div class="fl" data-w="utama" style="width:${Math.min(100, B.n / T.bulanan * 100)}%"></div>${bln ? `<div class="mk ${pos < 22 ? 'ki' : pos > 78 ? 'ka' : ''}" style="left:${pos}%"><b>Seharusnya hari ini: ${lj.harus}</b></div>` : ''}</div>
-    ${bln ? `<div class="facts"><div><b>${sisa ? fmt(sisa) + ' gardu' : 'Terpenuhi'}</b><small>sisa bulan ini</small></div><div><b>${lj.sisaHari} hari</b><small>hari kerja tersisa setelah hari ini</small></div><div><b>${!sisa ? '–' : lj.sisaHari ? '±' + Math.ceil(sisa / lj.sisaHari) + ' per hari' : sisa + ' hari ini'}</b><small>agar target tercapai</small></div></div>
-    ${S.jumlah ? `<div class="saran"><b>${S.selesai} dari ${S.jumlah}</b> saran inspeksi minggu ini selesai<div class="tr"><div class="fl" data-w="saran" style="width:${S.selesai / S.jumlah * 100}%"></div></div></div>` : ''}` : B.n ? `<div class="facts"><div><b>${B.n === T.bulanan ? 'Pas' : fmt(Math.abs(B.n - T.bulanan)) + ' gardu'}</b><small>${B.n === T.bulanan ? 'sama dengan target' : B.n > T.bulanan ? 'lebih dari target' : 'kurang dari target'}</small></div><div><b>${hariIsi} hari</b><small>ada inspeksi</small></div><div><b>±${Math.round(B.n / hariIsi)} per hari</b><small>rata-rata pada hari itu</small></div></div>` : ''}</section>
-  <section class="card c5"><h2>Minggu ini <span>· ke-${mingguKe(kini).n}, ${tgl(s0)} – ${tgl(tambah(s0, 6))}</span></h2><div class="hero"><div class="big"><span class="ag" data-n="minggu">${nMg}</span> <span>dari ${T.mingguan} gardu</span></div>${chip(nMg, lm.harus, T.mingguan)}</div>
-    <p class="sub" style="margin:14px 0 4px">${semuaMinggu ? 'Semua minggu ' + Y : '8 minggu terakhir'} (minggu ke · mulai Senin)</p><div style="max-height:420px;overflow:auto">${bars(barisMg, T.mingguan, 82, true, 'mg')}</div><button class="btn" id="bMinggu" style="margin-top:10px">${semuaMinggu ? 'Tampilkan 8 minggu terakhir' : 'Semua minggu tahun ' + Y}</button></section>
+    ${bln ? `<div class="facts"><div><b>${sisa ? fmt(sisa) + ' gardu' : 'Terpenuhi'}</b><small>sisa bulan ini</small></div><div><b>${lj.sisaHari} hari</b><small>hari kerja tersisa setelah hari ini</small></div><div><b>${!sisa ? '–' : lj.sisaHari ? '±' + Math.ceil(sisa / lj.sisaHari) + ' per hari' : sisa + ' hari ini'}</b><small>agar target tercapai</small></div></div>` : B.n ? `<div class="facts"><div><b>${B.n === T.bulanan ? 'Pas' : fmt(Math.abs(B.n - T.bulanan)) + ' gardu'}</b><small>${B.n === T.bulanan ? 'sama dengan target' : B.n > T.bulanan ? 'lebih dari target' : 'kurang dari target'}</small></div><div><b>${hariIsi} hari</b><small>ada inspeksi</small></div><div><b>±${Math.round(B.n / hariIsi)} per hari</b><small>rata-rata pada hari itu</small></div></div>` : ''}</section>
+  <section class="card c5"><h2>${namaMinggu(kini)} <span>· ${tgl(s0)} – ${tgl(tambah(s0, 6))}</span></h2><div class="hero"><div class="big"><span class="ag" data-n="minggu">${nMg}</span> <span>dari ${T.mingguan} gardu minggu ini</span></div>${chip(nMg, lm.harus, T.mingguan)}</div>
+    <p class="sub" style="margin:14px 0 4px">${semuaMinggu ? 'Semua minggu ' + Y : '8 minggu terakhir'} (dengan tanggal Seninnya)</p><div style="max-height:420px;overflow:auto">${bars(barisMg, T.mingguan, 112, true, 'mg')}</div><button class="btn" id="bMinggu" style="margin-top:10px">${semuaMinggu ? 'Tampilkan 8 minggu terakhir' : 'Semua minggu tahun ' + Y}</button></section>
+  <section class="card c12"><div class="hero"><div><h2>Saran inspeksi berikutnya</h2><p class="sub" style="margin:0">${namaMinggu(kini)}, ${tgl(s0)} – ${tgl(tambah(s0, 6))}. Hanya saran, gardu lain tetap dihitung ke target.</p></div>${S.jumlah ? `<div class="sprog"><b>${S.selesai} dari ${S.jumlah}</b> selesai<div class="tr"><div class="fl" data-w="saran" style="width:${S.selesai / S.jumlah * 100}%"></div></div></div>` : ''}</div><div id="isiSaran">${htmlSaran()}</div></section>
+  <section class="card c12"><h2>Kode gardu baru yang tersedia</h2><p class="sub">Tiga nomor berikutnya tiap awalan. Hanya yang bertanda siap dipakai, sudah disetujui mapping, yang boleh dicat di gardu.</p><div id="isiKode">${htmlKode()}</div></section>
   <section class="card c7"><h2>Capaian per bulan ${Y}</h2><p class="sub">Jumlah gardu yang diinspeksi. Satu gardu dihitung sekali per bulan, walau diukur LWBP dan WBP. Tekan satu bulan untuk melihat rinciannya.</p>${bars(th.bulan.map((x, i) => ({ n: BL3[i], t: BLN[i], v: x.n, now: Y === yN && i + 1 === mN, pil: i + 1 === M, data: `data-bulan="${i + 1}"` })), T.bulanan, 40, false, 'bl')}<p class="sub" style="margin:8px 0 0">Bar bergaris = bulan berjalan</p></section>
   <section class="card c5"><h2>Kalender ${nm}</h2><p class="sub">Gardu per hari. Hanya informasi, yang dinilai target bulanan.</p><div class="cal">${cal}</div></section>
   <section class="card c4"><h2>Tahun ${Y}</h2><p class="sub">Jumlah gardu dari semua bulan, target ${fmt(tT)}</p><div class="big"><span class="ag" data-n="tahun">${fmt(th.total)}</span></div><p style="margin:4px 0 8px"><span class="chip ${th.total >= tT ? '' : 'n'}">${th.total >= tT ? '✓ Tercapai ' : ''}${Math.round(th.total / tT * 100)}%${th.total >= tT ? '' : ' dari target setahun'}</span></p>
@@ -248,6 +256,40 @@ function gambar() {
   if (cariFokus && $(cariFokus)) $(cariFokus).focus({ preventScroll: true });
   gerakkan(lama);
 }
+
+/* ---------- Saran 35 gardu dan kode gardu baru: dimuat setelah target tampil ---------- */
+const JENIS = { dekat: 'berdekatan', 'tanpa koordinat': 'belum punya koordinat', 'belum pernah': 'belum pernah diinspeksi' };
+async function muatDaftar() {
+  xGagal = '';
+  try {
+    const res = await fetch(API + '?action=daftarKinerja&key=' + encodeURIComponent(kunci()), { redirect: 'follow' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const r = await res.json();
+    if (r.auth) { hapusSesi(); return mintaPin(r.message); }
+    if (!r.success) throw new Error(r.ditolak || r.message === 'Action tidak dikenal.' ? 'Daftar ini perlu Code.gs versi terbaru. Pasang lalu deploy versi baru.' : r.message);
+    X = r;
+  } catch (e) { xGagal = e instanceof TypeError ? 'Daftar belum bisa dimuat. Periksa sinyal, lalu tekan tombol muat ulang di atas.' : e.message; }
+  if (D) gambarDaftar();
+}
+function gambarDaftar() { $('#isiSaran').innerHTML = htmlSaran(); $('#isiKode').innerHTML = htmlKode(); }
+const tunggu = () => `<p class="sub" style="margin:12px 0 0">${esc(xGagal || 'Memuat daftar…')}</p>`;
+const kapan = t => t === 'Lebih 1 tahun' ? 'Terakhir lebih 1 tahun lalu' : /bulan lalu$/.test(t) ? 'Terakhir ' + t : t.replace(' · belum berkode', ' diinspeksi, belum berkode');
+function htmlSaran() {
+  if (!X) return tunggu();
+  const s = X.saran, kotak = a => `<div class="sg">${a.map(x => `<div class="si ${x.selesai ? 'ok' : ''}"><b>${esc(x.kode)}</b><small class="py">${esc(x.penyulang && x.penyulang !== '-' ? x.penyulang : 'Penyulang belum ada')}</small><small class="st">${x.selesai ? '✓ Selesai minggu ini' : esc(kapan(x.alasan))}</small></div>`).join('')}</div>`;
+  if (!s.length) return '<p class="sub" style="margin:12px 0 0">Daftar minggu ini belum dibuat. Daftar dibuat otomatis tiap Senin.</p>';
+  const sisa = s.filter(x => !x.selesai), grup = {}; s.forEach(x => (grup[x.kelompok] = grup[x.kelompok] || []).push(x));
+  return (semuaSaran ? Object.keys(grup).map(k => `<p class="sk">Kelompok ${k} <span>${JENIS[grup[k][0].jenis] || ''}, ${grup[k].filter(x => x.selesai).length} dari ${grup[k].length} selesai</span></p>${kotak(grup[k])}`).join('')
+    : sisa.length ? kotak(sisa.slice(0, 7)) : '<p style="margin:12px 0 0"><span class="chip">✓ Semua saran minggu ini selesai</span></p>')
+    + (s.length > 7 || !sisa.length ? `<button class="btn" id="bSaran" aria-expanded="${semuaSaran}" style="margin-top:14px">${semuaSaran ? 'Tampilkan 7 saja' : `Selengkapnya (${s.length} gardu)`}</button>` : '');
+}
+function htmlKode() {
+  if (!X) return tunggu();
+  // 3 nomor per awalan: yang disetujui mapping dulu, lalu yang menunggu, lalu nomor kosong yang belum dicek
+  const tiga = x => [...x.siap.map(k => [k, 'Siap dipakai', 'ya']), ...x.menunggu.map(k => [k, 'Menunggu mapping', '']), ...x.kosong.map(k => [k, 'Belum dicek mapping', ''])].slice(0, 3);
+  return `<div class="kg">${X.kode.map(x => `<div class="kw"><b>${esc(x.a)}</b><div>${tiga(x).map(([k, t, c]) => `<p><span class="no ${c}">${esc(k)}</span> <small>${t}</small></p>`).join('') || 'Belum ada nomor'}</div></div>`).join('')}</div>`;
+}
+addEventListener('click', e => { if (e.target.closest('#bSaran')) { semuaSaran = !semuaSaran; $('#isiSaran').innerHTML = htmlSaran(); $('#bSaran').focus({ preventScroll: true }); if (!semuaSaran) $('#isiSaran').closest('.card').scrollIntoView({ block: 'nearest' }); } });
 
 /* ---------- Header: jaringan 12 bulan ---------- */
 const trafo = (i, x) => `<button class="tf ${x.nanti ? 'nanti' : ''}" ${x.mati ? 'disabled' : `data-bulan="${i + 1}" aria-pressed="${x.pil}" aria-label="${BLN[i]}: ${x.nanti ? 'belum berjalan' : fmt(x.n) + ' gardu, ' + x.p + '% dari target'}" data-tip="${BLN[i]}: ${x.nanti ? 'belum berjalan' : fmt(x.n) + ' gardu, ' + x.p + '% dari target'}"`}><span class="is"></span><span class="bd"><i data-h="t${i}" style="height:${Math.min(100, x.p || 0)}%"></i>${x.p >= 100 ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l5 5 9-10"/></svg>' : ''}</span><span class="bl">${BL3[i]}</span><b>${x.mati || x.nanti ? '–' : fmt(x.n)}</b></button>`;
